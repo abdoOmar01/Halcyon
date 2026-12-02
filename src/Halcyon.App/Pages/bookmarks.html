@@ -5,57 +5,326 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bookmarks</title>
 <link rel="stylesheet" href="aero.css">
+<style>
+  .toolbar { display: flex; gap: 10px; align-items: center; }
+  .toolbar .pill-input { flex: 1; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 14px 0 0 6px; position: relative; }
+  .crumbs button { background: none; border: 0; font: inherit; font-size: 14px; color: var(--accent); padding: 4px 9px; border-radius: 999px; cursor: pointer; }
+  .crumbs button:hover { text-decoration: underline; }
+  .crumbs button[aria-current] { color: var(--text); font-weight: 600; cursor: default; text-decoration: none; }
+  .crumbs .sep { color: var(--subtle); user-select: none; }
+  .row.folder .orb { color: #fff; }
+  .row[draggable="true"] { cursor: grab; }
+  .row.dragging { opacity: .4; }
+  .row.drop-before { box-shadow: inset 0 3px 0 -1px var(--accent); }
+  .row.drop-after { box-shadow: inset 0 -3px 0 -1px var(--accent); }
+  .row.drop-into, .crumbs button.drop-into { background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 2px var(--accent), 0 0 12px var(--glow); }
+  .hint { font-size: 12.5px; color: var(--subtle); margin: 8px 12px 0; position: relative; }
+  dialog { border: 1px solid var(--glass-edge); border-radius: 16px; padding: 20px 22px; color: var(--text); width: min(460px, 90vw);
+           background: var(--glass-strong); box-shadow: var(--shadow); backdrop-filter: blur(16px); }
+  dialog::backdrop { background: rgba(0, 20, 50, .35); }
+  dialog h2 { margin: 0 0 12px; font-size: 17px; }
+  .form { display: grid; gap: 10px; }
+  .form label { font-size: 12.5px; color: var(--subtle); margin: 0 0 -6px 6px; }
+  .form .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .pill-input.small { height: 34px; font-size: 14px; }
+  .error { color: #c4452b; font-weight: 600; min-height: 1.2em; }
+  [data-theme="night"] .error { color: #ff8a70; }
+  select { font: inherit; color: var(--text); background: var(--glass-strong); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+  select[size] { border-radius: 12px; padding: 4px; min-height: 220px; outline: none; }
+  select[size] option { padding: 4px 8px; border-radius: 8px; }
+  select[size] option:checked { color: #fff; background: linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); }
+</style>
 </head>
 <body>
 <main class="page">
   <div class="page-head">
     <div class="orb" id="icon"></div>
     <h1>Bookmarks</h1>
+    <span class="spacer"></span>
+    <button class="btn" id="newFolder">New folder</button>
+    <a class="btn" href="settings.html#data" style="text-decoration:none">Import &amp; export</a>
   </div>
-  <input class="pill-input" id="q" placeholder="Filter bookmarks" aria-label="Filter bookmarks" autofocus>
-  <div class="glass" style="margin-top:16px">
+  <div class="toolbar">
+    <input class="pill-input" id="q" placeholder="Search all bookmarks" aria-label="Search all bookmarks" autofocus>
+  </div>
+  <nav class="crumbs" id="crumbs" aria-label="Folder"></nav>
+  <div class="glass" style="margin-top:8px">
     <ul class="list" id="list"></ul>
-    <div class="empty" id="empty" hidden>No bookmarks yet. Press <b>Ctrl+D</b> or the ☆ in the address bar to add one.</div>
+    <div class="empty" id="empty" hidden></div>
   </div>
+  <p class="hint" id="hint">Drag to reorder. Drop onto a folder, or onto a name in the path above, to move it there.</p>
 </main>
+
+<dialog id="editDlg">
+  <form class="form" id="editForm" method="dialog" autocomplete="off">
+    <h2 id="editTitle">Edit bookmark</h2>
+    <label for="eName">Name</label>
+    <input class="pill-input small" id="eName" required>
+    <label for="eUrl" id="eUrlLabel">Address</label>
+    <input class="pill-input small" id="eUrl">
+    <div class="error" id="editError"></div>
+    <div class="buttons"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="moveDlg">
+  <form class="form" id="moveForm" method="dialog">
+    <h2 id="moveTitle">Move to…</h2>
+    <select id="moveTo" size="10" aria-label="Folder"></select>
+    <div class="buttons"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Move here</button></div>
+  </form>
+</dialog>
+
 <script src="halcyon.js"></script>
 <script>
+  const moveIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>';
   document.getElementById('icon').innerHTML = halcyon.icons.star;
-  let all = [];
   const list = document.getElementById('list');
+  const crumbs = document.getElementById('crumbs');
+  const q = document.getElementById('q');
+  const esc = halcyon.esc;
 
-  function render() {
-    const f = document.getElementById('q').value.trim().toLowerCase();
-    const items = all.filter((b) => !f || b.title.toLowerCase().includes(f) || b.url.toLowerCase().includes(f));
-    list.innerHTML = items.map((b) => `
-      <li class="row" data-id="${b.id}">
-        <div class="orb" style="--h:${halcyon.hue(b.url)}">${halcyon.esc(halcyon.initial(b.title, b.url))}</div>
-        <div class="main"><a class="title" href="${halcyon.esc(b.url)}">${halcyon.esc(b.title || b.url)}</a>
-          <span class="sub">${halcyon.esc(b.url)}</span></div>
-        <div class="actions">
-          <button class="btn icon-btn" data-act="rename" title="Rename">${halcyon.icons.edit}</button>
-          <button class="btn icon-btn" data-act="remove" title="Remove">${halcyon.icons.trash}</button>
-        </div>
-      </li>`).join('');
-    document.getElementById('empty').hidden = items.length > 0;
+  let all = [];
+  let byId = new Map();
+  let current = null; // the open folder's id; null is the bookmarks bar
+
+  const childrenOf = (pid) => all.filter((b) => (b.parentId ?? null) === pid);
+  const pathTo = (id) => { const p = []; for (let b = byId.get(id); b; b = byId.get(b.parentId)) p.unshift(b); return p; };
+  const linksIn = (id) => childrenOf(id).reduce((n, c) => n + (c.isFolder ? linksIn(c.id) : 1), 0);
+  const isInside = (id, folder) => { for (let b = byId.get(id); b; b = byId.get(b.parentId)) if (b.id === folder) return true; return false; };
+
+  function readHash() {
+    const m = /^#f(\d+)$/.exec(location.hash);
+    const id = m ? Number(m[1]) : null;
+    current = id !== null && byId.get(id)?.isFolder ? id : null;
   }
 
-  async function load() { all = await halcyon.call('bookmarks.list'); render(); }
+  function row(b, showPath) {
+    const where = showPath ? pathTo(b.parentId).map((f) => f.title).join(' › ') || 'Bookmarks bar' : '';
+    const drag = showPath ? 'false' : 'true';
+    if (b.isFolder) {
+      const n = linksIn(b.id);
+      return `<li class="row folder" data-id="${b.id}" draggable="${drag}">
+        <div class="orb">${halcyon.icons.folder}</div>
+        <div class="main"><a class="title" href="#f${b.id}" draggable="false">${esc(b.title)}</a>
+          <span class="sub">${showPath ? esc(where) + ' · ' : ''}${n === 1 ? '1 bookmark' : n + ' bookmarks'}</span></div>
+        <div class="actions">
+          <button class="btn icon-btn" data-act="edit" title="Rename" aria-label="Rename ${esc(b.title)}">${halcyon.icons.edit}</button>
+          <button class="btn icon-btn" data-act="move" title="Move to…" aria-label="Move ${esc(b.title)}">${moveIcon}</button>
+          <button class="btn icon-btn" data-act="remove" title="Remove" aria-label="Remove ${esc(b.title)}">${halcyon.icons.trash}</button>
+        </div></li>`;
+    }
+    return `<li class="row" data-id="${b.id}" draggable="${drag}">
+      <div class="orb" style="--h:${halcyon.hue(b.url)}">${esc(halcyon.initial(b.title, b.url))}</div>
+      <div class="main"><a class="title" href="${esc(b.url)}" draggable="false">${esc(b.title || b.url)}</a>
+        <span class="sub">${showPath ? esc(where) + ' · ' : ''}${esc(b.url)}</span></div>
+      <div class="actions">
+        <button class="btn icon-btn" data-act="edit" title="Edit" aria-label="Edit ${esc(b.title)}">${halcyon.icons.edit}</button>
+        <button class="btn icon-btn" data-act="move" title="Move to…" aria-label="Move ${esc(b.title)}">${moveIcon}</button>
+        <button class="btn icon-btn" data-act="remove" title="Remove" aria-label="Remove ${esc(b.title)}">${halcyon.icons.trash}</button>
+      </div></li>`;
+  }
 
-  document.getElementById('q').addEventListener('input', render);
-  list.addEventListener('click', async (e) => {
+  function render() {
+    const f = q.value.trim().toLowerCase();
+    const searching = f.length > 0;
+    crumbs.hidden = searching;
+    document.getElementById('hint').hidden = searching;
+    if (!searching) {
+      const path = current === null ? [] : pathTo(current);
+      crumbs.innerHTML = [`<button data-folder="" ${current === null ? 'aria-current="page"' : ''}>Bookmarks bar</button>`]
+        .concat(path.map((p, i) => `<span class="sep">›</span><button data-folder="${p.id}" ${i === path.length - 1 ? 'aria-current="page"' : ''}>${esc(p.title)}</button>`))
+        .join('');
+    }
+    const items = searching
+      ? all.filter((b) => b.title.toLowerCase().includes(f) || (!b.isFolder && b.url.toLowerCase().includes(f)))
+      : childrenOf(current);
+    list.innerHTML = items.map((b) => row(b, searching)).join('');
+    const empty = document.getElementById('empty');
+    empty.hidden = items.length > 0;
+    empty.innerHTML = searching ? 'No bookmarks match.'
+      : current === null ? 'No bookmarks yet. Press <b>Ctrl+D</b> or the ☆ in the address bar to add one.'
+      : 'This folder is empty. Drag bookmarks onto its name above to put them here.';
+    document.title = current === null || searching ? 'Bookmarks' : byId.get(current).title + ' – Bookmarks';
+  }
+
+  async function load() {
+    all = await halcyon.call('bookmarks.list');
+    byId = new Map(all.map((b) => [b.id, b]));
+    readHash();
+    render();
+  }
+
+  // ---- Actions ----------------------------------------------------------------------------------
+  const editDlg = document.getElementById('editDlg');
+  let editing = null; // a bookmark, or {newFolder: true}
+
+  function openEdit(b) {
+    editing = b;
+    const folder = b.newFolder || b.isFolder;
+    document.getElementById('editTitle').textContent = b.newFolder ? 'New folder' : folder ? 'Rename folder' : 'Edit bookmark';
+    document.getElementById('eName').value = b.newFolder ? '' : b.title;
+    document.getElementById('eUrl').value = folder ? '' : b.url;
+    document.getElementById('eUrl').hidden = document.getElementById('eUrlLabel').hidden = folder;
+    document.getElementById('editError').textContent = '';
+    editDlg.showModal();
+    document.getElementById('eName').select();
+  }
+
+  document.getElementById('editForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('eName').value.trim();
+    try {
+      if (editing.newFolder) await halcyon.call('bookmarks.addFolder', { title, parentId: current });
+      else if (editing.isFolder) await halcyon.call('bookmarks.rename', { id: editing.id, title: title || 'Folder' });
+      else {
+        const url = document.getElementById('eUrl').value.trim();
+        await halcyon.call('bookmarks.edit', { id: editing.id, title: title || url, url });
+      }
+      editDlg.close();
+      load();
+    } catch (err) { document.getElementById('editError').textContent = err.message; }
+  });
+
+  const moveDlg = document.getElementById('moveDlg');
+  let moving = null;
+
+  function openMove(b) {
+    moving = b;
+    document.getElementById('moveTitle').textContent = `Move “${b.title || b.url}” to…`;
+    const opts = ['<option value="">Bookmarks bar</option>'];
+    const walk = (pid, depth) => {
+      for (const f of childrenOf(pid).filter((x) => x.isFolder)) {
+        if (b.isFolder && (f.id === b.id || isInside(f.id, b.id))) continue; // not into itself
+        opts.push(`<option value="${f.id}">${'    '.repeat(depth + 1)}${esc(f.title)}</option>`);
+        walk(f.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    const sel = document.getElementById('moveTo');
+    sel.innerHTML = opts.join('');
+    sel.value = b.parentId ?? '';
+    moveDlg.showModal();
+    sel.focus();
+  }
+
+  document.getElementById('moveForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = document.getElementById('moveTo').value;
+    await halcyon.call('bookmarks.move', { id: moving.id, parentId: v === '' ? null : Number(v) });
+    moveDlg.close();
+    load();
+  });
+
+  for (const d of [editDlg, moveDlg]) d.querySelector('[data-close]').addEventListener('click', () => d.close());
+
+  async function remove(b) {
+    if (b.isFolder) {
+      const n = linksIn(b.id);
+      if (n > 0 && !confirm(`Remove “${b.title}” and the ${n === 1 ? 'bookmark' : n + ' bookmarks'} in it?`)) return;
+    }
+    await halcyon.call('bookmarks.remove', { id: b.id });
+    load();
+  }
+
+  list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
-    const id = Number(btn.closest('.row').dataset.id);
-    const b = all.find((x) => x.id === id);
-    if (btn.dataset.act === 'remove') await halcyon.call('bookmarks.remove', { id });
-    else {
-      const title = prompt('Bookmark name', b.title);
-      if (title === null) return;
-      await halcyon.call('bookmarks.rename', { id, title: title.trim() || b.url });
+    const b = byId.get(Number(btn.closest('.row').dataset.id));
+    if (btn.dataset.act === 'edit') openEdit(b);
+    else if (btn.dataset.act === 'move') openMove(b);
+    else remove(b);
+  });
+  crumbs.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-folder]');
+    if (c && !c.hasAttribute('aria-current')) location.hash = c.dataset.folder ? 'f' + c.dataset.folder : '';
+  });
+  document.getElementById('newFolder').addEventListener('click', () => openEdit({ newFolder: true }));
+  q.addEventListener('input', render);
+  window.addEventListener('hashchange', () => { q.value = ''; readHash(); render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+  // ---- Drag and drop ------------------------------------------------------------------------------
+  let dragId = null;
+
+  function clearMarks() {
+    document.querySelectorAll('.drop-before, .drop-after, .drop-into').forEach((x) => x.classList.remove('drop-before', 'drop-after', 'drop-into'));
+  }
+
+  // Where a drop on a row goes: into a folder (its middle half), or before/after the row.
+  function zone(rowEl, e) {
+    const r = rowEl.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    if (rowEl.classList.contains('folder') && y > 0.25 && y < 0.75) return 'into';
+    return y < 0.5 ? 'before' : 'after';
+  }
+
+  function canDropInto(folderId) {
+    const b = byId.get(dragId);
+    return b && folderId !== dragId && !(b.isFolder && folderId !== null && isInside(folderId, dragId));
+  }
+
+  list.addEventListener('dragstart', (e) => {
+    const r = e.target.closest('.row');
+    if (!r || r.getAttribute('draggable') !== 'true') return;
+    dragId = Number(r.dataset.id);
+    r.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', byId.get(dragId).url || byId.get(dragId).title);
+  });
+  document.addEventListener('dragend', () => { dragId = null; clearMarks(); list.querySelector('.dragging')?.classList.remove('dragging'); });
+
+  list.addEventListener('dragover', (e) => {
+    const r = e.target.closest('.row');
+    if (dragId === null || !r) return;
+    const id = Number(r.dataset.id);
+    const z = zone(r, e);
+    clearMarks();
+    if (id === dragId || (z === 'into' && !canDropInto(id))) return;
+    e.preventDefault();
+    r.classList.add('drop-' + z);
+  });
+
+  list.addEventListener('drop', async (e) => {
+    const r = e.target.closest('.row');
+    if (dragId === null || !r) return;
+    e.preventDefault();
+    const id = Number(r.dataset.id);
+    const z = zone(r, e);
+    const moved = dragId;
+    clearMarks();
+    if (id === moved) return;
+    if (z === 'into') {
+      if (canDropInto(id)) await halcyon.call('bookmarks.move', { id: moved, parentId: id });
+    } else {
+      const siblings = childrenOf(current).map((b) => b.id).filter((x) => x !== moved);
+      const at = siblings.indexOf(id) + (z === 'after' ? 1 : 0);
+      await halcyon.call('bookmarks.move', { id: moved, parentId: current, beforeId: siblings[at] ?? null });
     }
     load();
   });
+
+  crumbs.addEventListener('dragover', (e) => {
+    const c = e.target.closest('[data-folder]');
+    if (dragId === null || !c || c.hasAttribute('aria-current')) return;
+    const folder = c.dataset.folder ? Number(c.dataset.folder) : null;
+    if (!canDropInto(folder)) return;
+    e.preventDefault();
+    clearMarks();
+    c.classList.add('drop-into');
+  });
+  crumbs.addEventListener('dragleave', (e) => e.target.closest?.('[data-folder]')?.classList.remove('drop-into'));
+  crumbs.addEventListener('drop', async (e) => {
+    const c = e.target.closest('[data-folder]');
+    if (dragId === null || !c) return;
+    e.preventDefault();
+    const folder = c.dataset.folder ? Number(c.dataset.folder) : null;
+    if (canDropInto(folder)) await halcyon.call('bookmarks.move', { id: dragId, parentId: folder });
+    clearMarks();
+    load();
+  });
+
   load();
 </script>
 </body>

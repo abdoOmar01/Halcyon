@@ -107,7 +107,8 @@
   .chip button { padding: 2px 6px; }
   .checks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 8px; }
   .checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
-  .checks small { color: var(--subtle); font-size: 12px; }
+  .checks small { color: var(--subtle); font-size: 12px; display: inline; white-space: nowrap; }
+  [hidden] { display: none !important; } /* the layout rules above would otherwise show hidden rows */
   .checks input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
   .promise { color: var(--text); font-size: 13.5px; margin-bottom: 14px; }
   .promise ul { margin: 6px 0 10px; padding-left: 20px; }
@@ -115,6 +116,13 @@
   .promise p { margin: 8px 0 4px; }
   .promise .lead { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .about { color: var(--subtle); font-size: 12.5px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .importer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 8px; }
+  .importer select { min-width: 240px; }
+  .status { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; font-weight: 600; position: relative; overflow-wrap: anywhere; }
+  .status.ok { color: var(--accent); }
+  .status.error { color: #c4452b; }
+  [data-theme="night"] .status.error { color: #ff8a70; }
   .about code { font-size: 12px; }
 </style>
 </head>
@@ -263,6 +271,44 @@
     </div>
   </section>
 
+  <section class="glass" id="data">
+    <h2>Your data</h2>
+    <div class="field" style="display:block">
+      <label for="browser">Bring over from another browser<small>Bookmarks go into a folder on your bookmarks bar; history is added to yours. The other browser's files are only read. For passwords, export them from that browser as a CSV file and import it on the <a href="passwords.html">Passwords</a> page.</small></label>
+      <div class="importer" id="importer">
+        <select id="browser" aria-label="Browser"><button><selectedcontent></selectedcontent></button></select>
+        <span class="checks" style="margin:0">
+          <label><input type="checkbox" id="impBookmarks" checked> Bookmarks</label>
+          <label><input type="checkbox" id="impHistory" checked> History <small>(the last 20,000 pages)</small></label>
+        </span>
+        <button class="btn primary" id="importBrowser">Import</button>
+      </div>
+      <p id="noBrowsers" hidden style="margin:6px 0 0;font-size:12.5px;color:var(--subtle)">No other browsers found on this PC.</p>
+    </div>
+    <div class="field">
+      <label>Import a bookmarks file<small>The bookmarks.html file any browser can export.</small></label>
+      <button class="btn" data-data="importBookmarksFile">Import file…</button>
+    </div>
+    <div class="field">
+      <label>Export<small>Bookmarks as a bookmarks file any browser can import, history as a spreadsheet, settings as a JSON file.</small></label>
+      <div class="buttons">
+        <button class="btn" data-data="exportBookmarks">Bookmarks…</button>
+        <button class="btn" data-data="exportHistory">History…</button>
+        <button class="btn" data-data="exportSettings">Settings…</button>
+        <a class="btn" href="passwords.html">Passwords…</a>
+      </div>
+    </div>
+    <div class="field">
+      <label>Back up everything<small>One file with your bookmarks, history, settings, open tabs and password vault (still locked with your master password). Cookies and site sign-ins aren't included.</small></label>
+      <button class="btn" data-data="backup">Back up…</button>
+    </div>
+    <div class="field">
+      <label>Restore a backup<small>Replaces your current data with the backup's, then restarts Halcyon. What you have now is kept in the data folder, just in case.</small></label>
+      <button class="btn danger" data-data="restore">Restore…</button>
+    </div>
+    <p class="status" id="dataStatus" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="glass about">
     <h2 style="color:var(--text)">About Halcyon</h2>
     <div class="promise">
@@ -270,7 +316,7 @@
       <ul>
         <li><b>No AI.</b> Halcyon has none, and it switches off the AI features built into its web engine.</li>
         <li><b>No account, no telemetry.</b> Halcyon never reports what you do, and there's nothing to sign in to.</li>
-        <li><b>Your data stays on this PC</b>, and you can take it with you: passwords export as a CSV file.</li>
+        <li><b>Your data stays on this PC</b>, and you can take it with you: export your bookmarks, history and passwords, or back up everything in one file.</li>
       </ul>
       <p>What goes over the network, apart from the sites you visit:</p>
       <ul>
@@ -384,6 +430,69 @@
     loadPerms();
   });
   loadPerms();
+  // ---- Your data ----------------------------------------------------------------------------------
+  const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  function say(text, ok = true) { $('dataStatus').textContent = text; $('dataStatus').className = 'status ' + (ok ? 'ok' : 'error'); }
+  let browsers = [];
+
+  async function loadBrowsers() {
+    browsers = await halcyon.call('data.browsers');
+    $('importer').hidden = browsers.length === 0;
+    $('noBrowsers').hidden = browsers.length > 0;
+    $('browser').innerHTML = '<button><selectedcontent></selectedcontent></button>' +
+      browsers.map((b) => `<option value="${b.index}">${halcyon.esc(b.name)}</option>`).join('');
+    syncImportChecks();
+  }
+  function syncImportChecks() {
+    const b = browsers.find((x) => String(x.index) === $('browser').value);
+    if (!b) return;
+    $('impBookmarks').disabled = !b.bookmarks; if (!b.bookmarks) $('impBookmarks').checked = false;
+    $('impHistory').disabled = !b.history; if (!b.history) $('impHistory').checked = false;
+  }
+  $('browser').addEventListener('change', syncImportChecks);
+
+  $('importBrowser').addEventListener('click', async (e) => {
+    const b = browsers.find((x) => String(x.index) === $('browser').value);
+    const bookmarks = $('impBookmarks').checked, history = $('impHistory').checked;
+    if (!b || (!bookmarks && !history)) return say('Choose bookmarks, history or both.', false);
+    e.target.disabled = true;
+    say(`Bringing over from ${b.name}…`);
+    try {
+      const r = await halcyon.call('data.importBrowser', { index: b.index, bookmarks, history });
+      if (r.error) return say(r.error, false);
+      const parts = [];
+      if (bookmarks) parts.push(r.bookmarks ? `${plural(r.bookmarks, 'bookmark', 'bookmarks')} (in “Imported from ${b.name.replace(/ \(.*\)$/, '')}” on your bookmarks bar)` : 'no bookmarks');
+      if (history) parts.push(r.history ? plural(r.history, 'page', 'pages') + ' of history' : 'no new history');
+      say(`Brought over ${parts.join(' and ')}.`);
+    } catch (err) { say(err.message, false); }
+    finally { e.target.disabled = false; }
+  });
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-data]');
+    if (!btn) return;
+    const what = btn.dataset.data;
+    btn.disabled = true;
+    try {
+      const r = await halcyon.call('data.' + what);
+      if (r.cancelled) return;
+      if (r.error) return say(r.error, false);
+      switch (what) {
+        case 'importBookmarksFile':
+          say(`Imported ${plural(r.bookmarks, 'bookmark', 'bookmarks')} into “Imported bookmarks” on your bookmarks bar.`
+            + (r.skipped ? ` ${plural(r.skipped, 'script or other non-web link was', 'scripts and other non-web links were')} left out.` : ''));
+          break;
+        case 'exportBookmarks': say(`Saved ${plural(r.count, 'bookmark', 'bookmarks')} to ${r.path}`); break;
+        case 'exportHistory': say(`Saved ${plural(r.count, 'page', 'pages')} of history to ${r.path}`); break;
+        case 'exportSettings': say(`Saved your settings to ${r.path}`); break;
+        case 'backup': say(`Backed up to ${r.path} (${(r.size / 1048576).toFixed(1)} MB).`); break;
+        case 'restore': say('Restoring… Halcyon is restarting.'); break;
+      }
+    } catch (err) { say(err.message, false); }
+    finally { btn.disabled = false; }
+  });
+  loadBrowsers();
+
   halcyon.call('about').then((a) => {
     $('about').innerHTML = `Version ${halcyon.esc(a.version)} · Engine: Microsoft Edge WebView2 ${halcyon.esc(a.engine)}<br>
       Data folder: <code>${halcyon.esc(a.dataFolder)}</code> — <a href="#" id="openData">open</a>`;

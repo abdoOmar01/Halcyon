@@ -8,6 +8,17 @@ namespace Halcyon.App;
 public partial class App : Application
 {
     private SingleInstance? _instance;
+    private const string AfterRestoreArg = "--after-restore=";
+
+    /// <summary>Set when a backup is waiting to be restored: Halcyon starts again as it exits.</summary>
+    private static bool _restartAfterExit;
+
+    /// <summary>Closes every window (saving as usual), then starts again, which swaps the restored files in.</summary>
+    internal static void RestartForRestore()
+    {
+        _restartAfterExit = true;
+        foreach (var w in WindowManager.Windows.ToList()) w.Close();
+    }
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -15,6 +26,14 @@ public partial class App : Application
         // A separate profile (data, engine profile, vault, session), run alongside the normal one: for testing.
         if (Environment.GetEnvironmentVariable("HALCYON_DATA_DIR") is { Length: > 0 } dataDir)
             Halcyon.Core.AppPaths.Root = System.IO.Path.GetFullPath(dataDir);
+
+        // Started by a restore: wait for the old Halcyon to finish closing (it holds the files and the single-instance channel).
+        if (e.Args.FirstOrDefault(a => a.StartsWith(AfterRestoreArg, StringComparison.Ordinal)) is { } after
+            && int.TryParse(after[AfterRestoreArg.Length..], out var oldPid))
+        {
+            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(20_000); }
+            catch (ArgumentException) { } // already gone
+        }
 
         _instance = new SingleInstance();
         if (!_instance.IsFirst && SingleInstance.Forward(e.Args.Length > 0 ? e.Args : ["--new-window"]))
@@ -24,6 +43,12 @@ public partial class App : Application
         }
 
         Halcyon.Core.AppPaths.MigrateFromSurf();
+        try { Halcyon.Core.Backup.ApplyPending(Halcyon.Core.AppPaths.Root); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"Halcyon couldn't restore the backup: {ex.Message}\n\nIt will try again next time it starts.",
+                "Halcyon", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         AppServices.InitSync();
         ThemeManager.Apply(AppServices.Settings.Current.Theme);
 
@@ -54,6 +79,8 @@ public partial class App : Application
     {
         _instance?.Dispose();
         AppServices.Shutdown();
+        if (_restartAfterExit && Environment.ProcessPath is { } exe)
+            Process.Start(new ProcessStartInfo(exe, AfterRestoreArg + Environment.ProcessId) { UseShellExecute = false });
         base.OnExit(e);
     }
 }

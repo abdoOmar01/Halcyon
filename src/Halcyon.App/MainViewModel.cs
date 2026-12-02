@@ -108,7 +108,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     private void ReloadBookmarks()
     {
         Bookmarks.Clear();
-        foreach (var b in AppServices.Db.Bookmarks.All()) Bookmarks.Add(b);
+        foreach (var b in AppServices.Db.Bookmarks.Children(null)) Bookmarks.Add(b); // the bar: folders open as menus
     }
 
     private string _lastTheme = AppServices.Settings.Current.Theme;
@@ -413,19 +413,38 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     [RelayCommand]
     private void OpenBookmark(Bookmark? b)
     {
-        if (b is not null) SelectedTab?.Navigate(b.Url);
+        if (b is { IsFolder: false }) SelectedTab?.Navigate(b.Url);
     }
 
     [RelayCommand]
     private void OpenBookmarkInNewTab(Bookmark? b)
     {
-        if (b is not null) OpenTab(b.Url, background: true);
+        if (b is null) return;
+        if (!b.IsFolder) { OpenTab(b.Url, background: true); return; }
+        // A folder: the bookmarks directly in it (as Chrome and Firefox do), asking first if that's a lot of tabs.
+        var links = AppServices.Db.Bookmarks.Children(b.Id).Where(x => !x.IsFolder).ToList();
+        if (links.Count > 15 && !Controls.AeroDialog.Show(ActiveWindow(), new()
+            {
+                Heading = $"Open {links.Count} tabs?", Icon = "IconBookmarks", OkText = "Open them",
+                Message = $"\"{b.Title}\" has {links.Count} bookmarks.",
+            }).Ok) return;
+        foreach (var l in links) OpenTab(l.Url, background: true);
     }
+
+    private static System.Windows.Window? ActiveWindow() =>
+        System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive)
+        ?? System.Windows.Application.Current.MainWindow;
 
     [RelayCommand]
     private void RemoveBookmark(Bookmark? b)
     {
-        if (b is not null) AppServices.Db.Bookmarks.Remove(b.Id);
+        if (b is null) return;
+        if (b.IsFolder && AppServices.Db.Bookmarks.CountInside(b.Id) is > 0 and var n && !Controls.AeroDialog.Show(ActiveWindow(), new()
+            {
+                Heading = $"Remove \"{b.Title}\"?", Icon = "IconTrash", OkText = "Remove", SafeDefault = true,
+                Message = n == 1 ? "The bookmark in it goes too." : $"The {n} bookmarks in it go too.",
+            }).Ok) return;
+        AppServices.Db.Bookmarks.Remove(b.Id);
     }
 
     [RelayCommand]

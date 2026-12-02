@@ -22,6 +22,13 @@ A small, fast web browser for Windows with a **Frutiger Aero** look: glossy glas
 - Icons on every menu item: the main menu, tab and bookmark menus, the text-box menus, and the page right-click menu (`WebUi.IconFor` maps the engine's item names; set `HALCYON_MENU_LOG` to a file path to list them)
 - Sound effects, soft and short (peak about −18 dBFS), synthesized in code (`Halcyon.Core/SoundSynth.cs`) rather than shipped as files: a pop for each bubble on the New Tab page (Web Audio in the page, pitched by bubble size), a chime when a download finishes, a swish as the Tab Overview opens and closes, and a tick when you close a tab (not when a page closes itself). Off switch in Settings → Look & feel. Set `HALCYON_SOUND_LOG` to a file path to log each one played.
 - Bookmarks with a bookmarks bar (Ctrl+D), history page (Ctrl+H), both stored in SQLite
+  - **Folders**: a folder on the bar drops down a glass menu of what's in it, with subfolders as submenus and "Open all in new tabs". The Bookmarks page (Ctrl+Shift+O) opens folders with a path to step back through, makes new ones, renames, edits addresses, and moves things with drag and drop or a "Move to…" list. Its search covers every folder.
+- **Your data** (Settings → Your data, or `halcyon://settings#data`):
+  - **Bring over from another browser**: Chrome, Edge, Brave, Vivaldi, Opera (and GX), Chromium, Firefox, LibreWolf, Waterfox and Floorp profiles are found on their own. Bookmarks land in an "Imported from …" folder with their folders kept, and the last 20,000 pages of history are added without duplicates. The other browser's files are only read; its databases are copied first, since it may have them open. Passwords come over as a CSV through the Passwords page.
+  - **Bookmarks files**: imports and exports the bookmarks.html format every browser uses. Bookmarklets (`javascript:`) and other non-web links in an imported file are left out.
+  - **Exports**: history as a spreadsheet (page titles that look like formulas are made safe), settings as JSON.
+  - **Back up everything** into one `.halcyon-backup` file: bookmarks, history, downloads list, settings, open tabs and the password vault (still locked with its master password). Cookies and sign-ins aren't included. **Restore** shows what the backup will replace, then restarts Halcyon into it, keeping the replaced files in a `before-restore` folder. Only the known files are ever taken from a backup.
+  - The code: `Halcyon.Core/BookmarkHtml.cs`, `BrowserImport.cs`, `Backup.cs`, and `Services/YourData.cs` in the app.
 - **Password vault**, Halcyon's own instead of the engine's hidden store:
   - One encrypted file (`vault.hcv`: AES-256-GCM, key from your master password via PBKDF2-SHA256, 600k rounds). Sites and usernames are encrypted too. There's no recovery: forget the master password and the vault is gone.
   - Signing in to a site offers to save or update the login from a **key button** in the address bar, with "Never for this site". Private windows never save.
@@ -133,12 +140,13 @@ tests/Halcyon.Core.Tests/
 
 Set `HALCYON_BLOCK_LOG=C:\path\blocked.tsv` before starting Halcyon to log every blocked request.
 
+Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
+
 ## Testing alongside your own browsing
 
-- `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it.
+- `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
-
-Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
+- `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
 
 ## Porting to Android (plan)
 

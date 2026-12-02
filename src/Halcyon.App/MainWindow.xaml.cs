@@ -622,6 +622,77 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>A bookmark on the bar opens; a folder drops down a menu of what's in it, subfolders as submenus.</summary>
+    private void Bookmark_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: Bookmark b } button) return;
+        if (!b.IsFolder) { _vm.OpenBookmarkCommand.Execute(b); return; }
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+        FillFolderMenu(menu.Items, b.Id);
+        menu.IsOpen = true;
+    }
+
+    private const int MaxFolderMenuItems = 300;
+
+    private void FillFolderMenu(ItemCollection items, long folderId)
+    {
+        var children = AppServices.Db.Bookmarks.Children(folderId);
+        foreach (var c in children.Take(MaxFolderMenuItems))
+        {
+            var item = new MenuItem
+            {
+                // A TextBlock, not a string: an underscore in a title would otherwise become a keyboard shortcut.
+                Header = new TextBlock { Text = c.Title, MaxWidth = 360, TextTrimming = TextTrimming.CharacterEllipsis },
+                ToolTip = c.IsFolder ? null : c.Url,
+                Icon = new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource(c.IsFolder ? "IconFolder" : "IconGlobe"),
+                    Style = (Style)FindResource("MenuIconPath"),
+                },
+            };
+            if (c.IsFolder)
+            {
+                var id = c.Id;
+                item.Items.Add(new MenuItem { Header = "…" }); // filled when it opens, so big trees stay quick
+                item.SubmenuOpened += (_, e) =>
+                {
+                    if (e.OriginalSource != item || item.Tag is true) return;
+                    item.Tag = true;
+                    item.Items.Clear();
+                    FillFolderMenu(item.Items, id);
+                };
+            }
+            else
+            {
+                var link = c;
+                item.Click += (_, _) => _vm.OpenBookmarkCommand.Execute(link);
+                item.PreviewMouseUp += (_, e) =>
+                {
+                    if (e.ChangedButton != MouseButton.Middle) return;
+                    _vm.OpenBookmarkInNewTabCommand.Execute(link);
+                    e.Handled = true;
+                };
+            }
+            items.Add(item);
+        }
+        if (children.Count == 0) items.Add(new MenuItem { Header = "(Empty)", IsEnabled = false });
+        else if (children.Count(c => !c.IsFolder) > 1 && AppServices.Db.Bookmarks.Get(folderId) is { } folder)
+        {
+            items.Add(new Separator());
+            var all = new MenuItem
+            {
+                Header = "Open all in new tabs",
+                Icon = new System.Windows.Shapes.Path { Data = (Geometry)FindResource("IconPlus"), Style = (Style)FindResource("MenuIconPath") },
+            };
+            all.Click += (_, _) => _vm.OpenBookmarkInNewTabCommand.Execute(folder);
+            items.Add(all);
+        }
+    }
+
     private void Bookmark_MouseUp(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton == MouseButton.Middle && (sender as FrameworkElement)?.DataContext is Bookmark b)

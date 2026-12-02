@@ -579,18 +579,36 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:Bookmark}">
                                 <Button Style="{StaticResource GlassButton}" Width="Auto" Height="24" Padding="6,0,8,0" Margin="0,1,2,1" MaxWidth="180"
-                                        Command="{Binding Data.OpenBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"
-                                        ToolTip="{Binding Url}" MouseUp="Bookmark_MouseUp">
+                                        Click="Bookmark_Click" ToolTip="{Binding Hint}" MouseUp="Bookmark_MouseUp"
+                                        AutomationProperties.Name="{Binding Title}">
                                     <Button.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Open" Command="{Binding Data.OpenBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconGlobe}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                            <MenuItem Header="Open in new tab" Command="{Binding Data.OpenBookmarkInNewTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Header="Open" Command="{Binding Data.OpenBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"
+                                                      Visibility="{Binding IsFolder, Converter={StaticResource NotVis}}"><MenuItem.Icon><Path Data="{StaticResource IconGlobe}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Command="{Binding Data.OpenBookmarkInNewTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="Open in new tab"/>
+                                                        <Style.Triggers><DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Header" Value="Open all in new tabs"/></DataTrigger></Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                                <MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Header="Edit bookmarks…" Command="{Binding Data.OpenPageCommand, Source={StaticResource Vm}}" CommandParameter="bookmarks"><MenuItem.Icon><Path Data="{StaticResource IconBookmarks}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
                                             <Separator/>
-                                            <MenuItem Header="Remove bookmark" Command="{Binding Data.RemoveBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconTrash}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Command="{Binding Data.RemoveBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="Remove bookmark"/>
+                                                        <Style.Triggers><DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Header" Value="Remove folder"/></DataTrigger></Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                                <MenuItem.Icon><Path Data="{StaticResource IconTrash}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                     <StackPanel Orientation="Horizontal">
-                                        <Grid Width="16" Height="16" Margin="0,0,5,0">
+                                        <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" Margin="0,0,5,0"
+                                              Visibility="{Binding IsFolder, Converter={StaticResource Vis}}"/>
+                                        <Grid Width="16" Height="16" Margin="0,0,5,0" Visibility="{Binding IsFolder, Converter={StaticResource NotVis}}">
                                             <Ellipse Fill="{DynamicResource OrbBrush}"/>
                                             <Ellipse Margin="2,1,2,8" Fill="{StaticResource GlossBrush}"/>
                                             <TextBlock Text="{Binding Url, Converter={StaticResource Initial}}" Foreground="White" FontSize="9" FontWeight="Bold"

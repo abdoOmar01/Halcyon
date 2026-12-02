@@ -46,6 +46,7 @@ internal static class PageBridge
 
     private static string Str(JsonObject a, string key) => a[key]?.GetValue<string>() ?? "";
     private static long Long(JsonObject a, string key) => a[key]?.GetValue<long>() ?? 0;
+    private static long? OptLong(JsonObject a, string key) => a[key] is JsonValue v && v.TryGetValue<long>(out var n) ? n : null;
 
     private static async Task<object?> Dispatch(BrowserTab tab, string type, JsonObject a)
     {
@@ -79,7 +80,7 @@ internal static class PageBridge
 
             case "topSites":
             {
-                var bookmarks = db.Bookmarks.All().Take(8).Select(b => new { url = b.Url, title = b.Title, bookmark = true });
+                var bookmarks = db.Bookmarks.Links().Take(8).Select(b => new { url = b.Url, title = b.Title, bookmark = true });
                 var top = db.History.TopSites(16).Select(s => new { url = s.Url, title = s.Title, bookmark = false });
                 return bookmarks.Concat(top).DistinctBy(s => s.url).Take(12).ToList();
             }
@@ -90,9 +91,23 @@ internal static class PageBridge
             case "history.clear": db.History.Clear(); return true;
 
             case "bookmarks.list": return db.Bookmarks.All();
-            case "bookmarks.add": return db.Bookmarks.Add(Str(a, "url"), Str(a, "title"));
+            case "bookmarks.add": return db.Bookmarks.Add(Str(a, "url"), Str(a, "title"), OptLong(a, "parentId"));
+            case "bookmarks.addFolder": return db.Bookmarks.AddFolder(Str(a, "title"), OptLong(a, "parentId"));
             case "bookmarks.rename": db.Bookmarks.Rename(Long(a, "id"), Str(a, "title")); return true;
+            case "bookmarks.edit": db.Bookmarks.Update(Long(a, "id"), Str(a, "title"), Str(a, "url")); return true;
+            case "bookmarks.move": return db.Bookmarks.Move(Long(a, "id"), OptLong(a, "parentId"), OptLong(a, "beforeId"));
             case "bookmarks.remove": db.Bookmarks.Remove(Long(a, "id")); return true;
+            case "bookmarks.countInside": return db.Bookmarks.CountInside(Long(a, "id"));
+
+            case "data.browsers": return YourData.Browsers();
+            case "data.importBrowser":
+                return await YourData.ImportFromBrowserAsync((int)Long(a, "index"), Bool(a, "bookmarks", true), Bool(a, "history", false));
+            case "data.importBookmarksFile": return await YourData.ImportBookmarksFileAsync(OwnerWindow(tab));
+            case "data.exportBookmarks": return await YourData.ExportBookmarksAsync(OwnerWindow(tab));
+            case "data.exportHistory": return await YourData.ExportHistoryAsync(OwnerWindow(tab));
+            case "data.exportSettings": return await YourData.ExportSettingsAsync(OwnerWindow(tab));
+            case "data.backup": return await YourData.BackupAsync(OwnerWindow(tab));
+            case "data.restore": return YourData.Restore(OwnerWindow(tab));
 
             case "downloads.list":
                 return AppServices.Downloads.Items.Select(d => new

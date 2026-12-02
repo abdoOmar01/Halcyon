@@ -84,9 +84,18 @@ public static class InternalPages
         // surf:// is the name this browser had before; old habits and bookmarks keep working.
         var prefix = new[] { "halcyon://", "surf://" }.FirstOrDefault(x => input.StartsWith(x, StringComparison.OrdinalIgnoreCase));
         if (prefix is null) return false;
-        var name = input[prefix.Length..].TrimEnd('/').ToLowerInvariant();
+        var rest = input[prefix.Length..];
+        // A section of the page (halcyon://settings#data): letters, digits, - and _ only.
+        var fragment = "";
+        if (rest.IndexOf('#') is >= 0 and var hash)
+        {
+            fragment = rest[hash..];
+            rest = rest[..hash];
+            if (!fragment[1..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) return false;
+        }
+        var name = rest.TrimEnd('/').ToLowerInvariant();
         if (!Names.Contains(name)) return false;
-        url = Url(name);
+        url = Url(name) + (fragment.Length > 1 ? fragment : "");
         return true;
     }
 
@@ -100,6 +109,7 @@ public static class InternalPages
         if (cut >= 0) { query = path[cut..]; path = path[..cut]; }
         if (!path.EndsWith(".html")) return false;
         display = "halcyon://" + path[..^5];
+        if (query.IndexOf('#') is >= 0 and var h && h < query.Length - 1 && TryMap(display + query[h..], out _)) display += query[h..]; // keep the section
 
         // Reader view shows the article's own address, like other browsers.
         if (path == "reader.html" && query.StartsWith("?url=", StringComparison.Ordinal))
