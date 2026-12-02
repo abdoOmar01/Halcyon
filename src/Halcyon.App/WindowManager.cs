@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
 using Halcyon.App.Services;
 using Halcyon.Core;
 
@@ -34,7 +37,11 @@ internal static class WindowManager
         if (restore is null && _lastActive is { IsLoaded: true } from) PlaceLike(window, from);
         Open_.Add(window);
         window.Activated += (_, _) => { if (!window.IsPrivate) _lastActive = window; };
-        window.Closing += (_, e) => { if (!e.Cancel) OnClosing(window); };
+        window.Closing += (_, e) =>
+        {
+            if (e.Cancel || PostponeForClearing(window, e)) return;
+            OnClosing(window);
+        };
         window.Closed += (_, _) => OnClosed(window);
         window.Show();
         if (!isPrivate) RequestSave();
@@ -107,10 +114,61 @@ internal static class WindowManager
         }
     }
 
+    // ---- Clear on exit -------------------------------------------------------------------------
+
+    /// <summary>Windows whose close already waited for the clearing (the second Close goes through).</summary>
+    private static readonly HashSet<MainWindow> Cleared = [];
+
+    /// <summary>
+    /// The last normal window is closing and Settings say to clear things on exit: hold the close until it's done.
+    /// Private windows don't count: their data was never kept.
+    /// </summary>
+    private static bool PostponeForClearing(MainWindow window, CancelEventArgs e)
+    {
+        var s = AppServices.Settings.Current;
+        if (window.IsPrivate || !s.ClearsAnythingOnExit || Cleared.Contains(window)
+            || Open_.Any(w => w != window && !w.IsPrivate && !Closing.Contains(w))) return false;
+        e.Cancel = true;
+        Cleared.Add(window);
+        _ = ClearThenCloseAsync(window, s);
+        return true;
+    }
+
+    private static async Task ClearThenCloseAsync(MainWindow window, Settings s)
+    {
+        var kinds = (CoreWebView2BrowsingDataKinds)0;
+        if (s.ClearCookiesOnExit) kinds |= CoreWebView2BrowsingDataKinds.Cookies | CoreWebView2BrowsingDataKinds.AllDomStorage;
+        if (s.ClearCacheOnExit) kinds |= CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage;
+        if (s.ClearHistoryOnExit) kinds |= CoreWebView2BrowsingDataKinds.BrowsingHistory; // the engine's own record too
+        if (s.ClearHistoryOnExit) AppServices.Db.History.Clear();
+        if (s.ClearDownloadsOnExit) AppServices.Downloads.ForgetAll();
+
+        if (kinds != 0)
+        {
+            // The tabs may already be gone (closing the last tab closes the window), so use a hidden engine view of
+            // the normal profile on this still-open window.
+            CoreWebView2Controller? controller = null;
+            try
+            {
+                var hwnd = new WindowInteropHelper(window).Handle;
+                controller = await AppServices.WebEnv.CreateCoreWebView2ControllerAsync(hwnd).WaitAsync(TimeSpan.FromSeconds(5));
+                controller.IsVisible = false;
+                await controller.CoreWebView2.Profile.ClearBrowsingDataAsync(kinds).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException)
+            {
+                // Couldn't clear this time; nothing else to do on the way out.
+            }
+            finally { controller?.Close(); }
+        }
+        window.Close();
+    }
+
     private static void OnClosed(MainWindow window)
     {
         Open_.Remove(window);
         Closing.Remove(window);
+        Cleared.Remove(window);
         if (_lastActive == window) _lastActive = Open_.LastOrDefault(w => !w.IsPrivate);
         if (window.IsPrivate && !Open_.Any(w => w.IsPrivate)) AppServices.Downloads.ForgetPrivate();
     }

@@ -23,6 +23,8 @@ internal sealed partial class BrowserTab : ObservableObject
     private bool _downloadInNavigation;
     private string? _faviconHost;
     private DateTime _errorPageWrittenAt;
+    /// <summary>The address the engine's own error pages are on for (SmartScreen's warning is one of them).</summary>
+    private string? _enginePagesFor;
     /// <summary>The navigation that loads a remembered history page; its completion (and only its) resets the browser list.</summary>
     private ulong _historyLoadNavigationId;
 
@@ -175,6 +177,8 @@ internal sealed partial class BrowserTab : ObservableObject
         s.IsSwipeNavigationEnabled = true;
         s.IsBuiltInErrorPageEnabled = false; // Halcyon draws its own (ErrorPage)
         s.AreDefaultScriptDialogsEnabled = false; // and its own alert/confirm/prompt (WebUi)
+        ApplyTrackingPrevention(core);
+        s.IsReputationCheckingRequired = AppServices.Settings.Current.SmartScreen;
         // Halcyon's pages (https://halcyon.local/…) are served by OnWebResourceRequested → InternalFileResponse, with no-store.
 
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
@@ -183,6 +187,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
         core.NavigationStarting += OnNavigationStarting;
         core.NavigationCompleted += OnNavigationCompleted;
+        core.ContentLoading += (_, e) => OnContentLoading(e);
         core.SourceChanged += (_, _) => UpdateFromSource();
         core.HistoryChanged += (_, _) => _ = SyncHistoryAsync();
         core.DocumentTitleChanged += OnTitleChanged;
@@ -212,6 +217,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
+        if (TryServeInsecureWarning(e)) return;
         var uri = e.Request.Uri;
         if (uri.StartsWith(InternalPages.Origin, StringComparison.OrdinalIgnoreCase))
         {
@@ -313,6 +319,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     private async void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (HandleHttpsOnly(e)) return; // plain http: loaded over HTTPS instead, or the warning (BrowserTab.Https.cs)
         // Web content may not navigate into the privileged internal pages (like chrome:// in Chrome).
         var fromInternal = Core?.Source is { } source && InternalPages.IsInternal(source);
         if (InternalPages.IsInternal(e.Uri) && !fromInternal && e.Uri != _hostNavigationUrl
@@ -323,6 +330,11 @@ internal sealed partial class BrowserTab : ObservableObject
         }
         _hostNavigationUrl = null;
         _blockHits.Clear();
+        if (_enginePagesFor is not null && !e.IsRedirected && e.Uri != _enginePagesFor && Core is { } c)
+        {
+            _enginePagesFor = null;
+            c.Settings.IsBuiltInErrorPageEnabled = false; // back to Halcyon's own error pages
+        }
         // The first navigation to start after a history Load (or a restore) is that load.
         if (NavHistory.AwaitingLoad && _historyLoadNavigationId == 0) _historyLoadNavigationId = e.NavigationId;
         _downloadInNavigation = false;
@@ -436,6 +448,15 @@ internal sealed partial class BrowserTab : ObservableObject
         return true;
     }
 
+    /// <summary>The engine's own tracking prevention, at the level chosen in Settings (the profile is shared, so this is per profile).</summary>
+    public static void ApplyTrackingPrevention(CoreWebView2 core)
+    {
+        var level = AppServices.Settings.Current.TrackingPrevention == "strict"
+            ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;
+        try { if (core.Profile.PreferredTrackingPreventionLevel != level) core.Profile.PreferredTrackingPreventionLevel = level; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+    }
+
     /// <summary>Call after the allow-list or filter lists change.</summary>
     public void ResetCosmetics() => _cosmeticHost = null;
 
@@ -546,12 +567,24 @@ internal sealed partial class BrowserTab : ObservableObject
             _ = FinishHistoryLoadAsync(core);
         }
         // else: an older navigation finishing while the remembered page loads; wait for ours.
-        if (e.IsSuccess && Uri.TryCreate(core.Source, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && !IsInternal)
+        if (HandleUpgradeCompleted(e)) return; // the secure version failed: the warning page is on its way
+        if (e.IsSuccess && Uri.TryCreate(core.Source, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && !IsInternal
+            && !IsShowingInsecureWarning(core.Source))
         {
             if (!IsPrivate) AppServices.Db.History.AddVisit(core.Source, core.DocumentTitle ?? "");
             _ = ProbeReaderAsync();
         }
         if (e.IsSuccess) _ = CaptureAfterSettleAsync();
+        else if (_enginePagesFor is not null) { } // the engine is showing its own page (SmartScreen's warning)
+        else if (e.WebErrorStatus == CoreWebView2WebErrorStatus.Unknown && AppServices.Settings.Current.SmartScreen && !_downloadInNavigation
+                 && (_topNavigationUrl ?? core.Source) is { } blocked && blocked.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            // Most likely SmartScreen stopped a phishing or malware site. Its warning (with "continue anyway") is one of
+            // the engine's own pages, which Halcyon normally replaces: let the engine show it, for this address only.
+            _enginePagesFor = blocked;
+            core.Settings.IsBuiltInErrorPageEnabled = true;
+            core.Navigate(blocked);
+        }
         else if (!e.IsSuccess && !_downloadInNavigation && ErrorPage.ShouldShow(e.WebErrorStatus)
                  // document.open() while writing our error page reports itself as an aborted navigation: ignore it
                  && !(e.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionAborted && DateTime.UtcNow - _errorPageWrittenAt < TimeSpan.FromSeconds(3)))

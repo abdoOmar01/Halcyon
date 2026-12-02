@@ -30,8 +30,10 @@ internal static class AppServices
     {
         var options = new CoreWebView2EnvironmentOptions
         {
-            // Lean defaults: no Edge sign-in prompts, no first-run promos.
-            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection,msEdgeSidebarV2 --no-first-run",
+            // No AI features, no SmartScreen lookups, no Edge sidebar or first-run promos (see EngineFlags).
+            // HALCYON_ENGINE_ARGS replaces them (testing only, e.g. to compare with the engine's defaults).
+            AdditionalBrowserArguments = Environment.GetEnvironmentVariable("HALCYON_ENGINE_ARGS") is { Length: > 0 } test ? test : EngineFlags.Arguments,
+            EnableTrackingPrevention = true,
             AreBrowserExtensionsEnabled = false,
         };
         WebEnv = await CoreWebView2Environment.CreateAsync(null, AppPaths.WebData, options);

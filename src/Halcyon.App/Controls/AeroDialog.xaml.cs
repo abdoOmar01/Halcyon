@@ -24,6 +24,8 @@ public sealed record AeroDialogOptions
     public string? PasswordOnly { get; init; }
     /// <summary>With <see cref="PasswordOnly"/>: a second box to type it again (choosing a new password).</summary>
     public bool ConfirmPassword { get; init; }
+    /// <summary>Cancel is the default (Enter) and focused button: for risky actions, like opening a downloaded program.</summary>
+    public bool SafeDefault { get; init; }
     /// <summary>Runs on OK: return an error to show and keep the dialog open, or null to close it.</summary>
     public Func<AeroDialogResult, string?>? Validate { get; init; }
 }
@@ -57,6 +59,12 @@ public partial class AeroDialog : Window
         }
         _validate = o.Validate;
         _confirm = o.ConfirmPassword;
+        if (o.SafeDefault)
+        {
+            OkButton.IsDefault = false;
+            CancelButton.IsDefault = true;
+            (OkButton.Style, CancelButton.Style) = (CancelButton.Style, OkButton.Style); // the safe choice looks like the main one
+        }
         if (o.CheckText is not null) { Check.Visibility = Visibility.Visible; Check.Content = o.CheckText; Check.IsChecked = o.CheckDefault; }
 
         Loaded += (_, _) =>
@@ -64,6 +72,7 @@ public partial class AeroDialog : Window
             if (o.ShowInput) { InputBox.Focus(); InputBox.SelectAll(); }
             else if (o.PasswordOnly is not null) PasswordBox.Focus();
             else if (o.ShowCredentials) UserBox.Focus();
+            else if (o.SafeDefault) CancelButton.Focus();
             else OkButton.Focus();
         };
     }

@@ -56,6 +56,29 @@ internal static class ErrorPage
             extra.Append($"""<a class="btn" href="{e(search)}">Search for {e(host)}</a>""");
         }
 
+        return Fill(title, message, icon, url, u is { Scheme: "http" or "https" } ? url : "#", "Try again", extra.ToString(), status.ToString());
+    }
+
+    /// <summary>
+    /// HTTPS-only mode's warning, shown in place of a plain-HTTP page. <paramref name="continueUrl"/> carries the
+    /// tab's secret, so only this page's button can make an exception.
+    /// </summary>
+    public static string BuildInsecure(string url, string secureUrl, string continueUrl)
+    {
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
+        var extra = $"""
+            <a class="btn" href="#" onclick="history.length > 1 ? history.back() : location.replace('about:blank'); return false">Go back</a>
+            <a class="btn danger" href="{WebUtility.HtmlEncode(continueUrl)}">Continue to the insecure site</a>
+            """;
+        return Fill("This site isn't secure",
+            $"{host} doesn't offer a secure (HTTPS) connection, so others on the network could see or change what you send and receive there. Halcyon hasn't connected to it.",
+            Lock, url, secureUrl, "Try the secure version", extra, "HTTPS-only mode · Settings → Privacy & security");
+    }
+
+    private static string Fill(string title, string message, string icon, string url, string retry, string retryText, string extra, string code)
+    {
+        var host = Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
+        Func<string, string> e = s => WebUtility.HtmlEncode(s);
         var bubbles = new StringBuilder();
         var rnd = new Random(host.GetHashCode());
         for (var i = 0; i < 12; i++)
@@ -72,10 +95,11 @@ internal static class ErrorPage
             .Replace("{{TITLE}}", e(title))
             .Replace("{{MESSAGE}}", e(message))
             .Replace("{{URL}}", e(url))
-            .Replace("{{RETRY}}", e(u is { Scheme: "http" or "https" } ? url : "#"))
-            .Replace("{{EXTRA}}", extra.ToString())
+            .Replace("{{RETRY}}", e(retry))
+            .Replace("{{RETRYTEXT}}", e(retryText))
+            .Replace("{{EXTRA}}", extra)
             .Replace("{{BUBBLES}}", bubbles.ToString())
             .Replace("{{ICON}}", icon)
-            .Replace("{{CODE}}", e(status.ToString()));
+            .Replace("{{CODE}}", e(code));
     }
 }

@@ -32,6 +32,15 @@ A small, fast web browser for Windows with a **Frutiger Aero** look: glossy glas
   - Passwords the engine saved before the vault existed are brought over when you create it (`Halcyon.Core/EdgeLoginImport.cs`).
   - Websites can only report their own login forms. Nothing secret is ever sent to a page, except filling the login's own site after you choose it (or by itself, when there's exactly one).
   - For testing, `HALCYON_VAULT_PATH` points the vault at another file.
+- **Privacy & security** (Settings → Privacy & security):
+  - **No AI.** The engine's AI features that can reach pages or menus are switched off by name: the built-in AI web APIs, on-device language models, "Help me write"/rewrite, and Copilot entries in menus, the PDF viewer and DevTools (`Halcyon.Core/EngineFlags.cs`; each name was checked against the installed runtime).
+  - **HTTPS-only mode** (on by default). An `http://` address loads over HTTPS instead. If the secure version fails or doesn't answer within 10 s, an Aero warning takes the page's place. It's served locally, so nothing goes over plain HTTP until you choose "Continue to the insecure site", which makes an exception for that site and its subdomains. The page's link carries a per-tab secret, so no website can press it for you. Addresses on your own network (localhost, private IPs, `.local`, single-word names) are left alone. The rules are in `Halcyon.Core/HttpsOnly.cs`, the tab side in `Browser/BrowserTab.Https.cs`.
+  - **Microsoft Defender SmartScreen** (on, switchable): phishing and malware warnings, shown on the engine's own red warning page. Without it, the engine holds every program download for a "Keep" click in Edge's download bubble, so with SmartScreen off that bubble is shown for programs.
+  - Opening a downloaded program (`.exe`, `.msi`, `.bat`, scripts…) always asks first, with "Don't open" as the default.
+  - Tracking prevention: Balanced or Strict.
+  - Notification requests are turned down without asking unless you allow sites to ask.
+  - Clear on exit: history, cookies and site data, cache, and the downloads list, when the last normal window closes. The vault is never cleared.
+  - Settings → About lists Halcyon's promise and everything that goes over the network.
 - Ad and tracker blocking: EasyList + EasyPrivacy, refreshed weekly, plus element hiding and a per-site on/off shield
 - Downloads: Halcyon's own glass flyout and downloads page (Ctrl+J), with pause, resume, cancel, open and show-in-folder
 - Settings page: theme, search engine, home page, session restore, tab sleeping, download folder, clear data
@@ -122,6 +131,11 @@ tests/Halcyon.Core.Tests/
 ## Debugging the blocker
 
 Set `HALCYON_BLOCK_LOG=C:\path\blocked.tsv` before starting Halcyon to log every blocked request.
+
+## Testing alongside your own browsing
+
+- `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it.
+- `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 
 Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
 

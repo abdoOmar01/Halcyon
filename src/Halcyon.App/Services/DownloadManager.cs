@@ -62,7 +62,22 @@ internal sealed partial class DownloadItem : ObservableObject
     [RelayCommand]
     private void Open()
     {
-        if (File.Exists(FilePath)) Process.Start(new ProcessStartInfo(FilePath) { UseShellExecute = true });
+        if (!File.Exists(FilePath)) return;
+        // Ask before anything that runs code, whatever SmartScreen said about it.
+        // Windows also marks the file as downloaded, and Defender scans it.
+        if (DownloadSafety.IsRunnable(FilePath))
+        {
+            var from = Uri.TryCreate(Url, UriKind.Absolute, out var u) && u.Host.Length > 0 ? u.Host : "a website";
+            var app = System.Windows.Application.Current;
+            var owner = app.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive) ?? app.MainWindow;
+            var r = Controls.AeroDialog.Show(owner, new()
+            {
+                Heading = $"Open {FileName}?", Icon = "IconShield", OkText = "Open", CancelText = "Don't open", SafeDefault = true,
+                Message = $"This file can run programs and change your PC. It came from {from}.\nOnly open it if you trust where it came from.",
+            });
+            if (!r.Ok) return;
+        }
+        Process.Start(new ProcessStartInfo(FilePath) { UseShellExecute = true });
     }
 
     [RelayCommand]
@@ -119,7 +134,9 @@ internal sealed class DownloadManager
 
     private void OnDownloadStarting(CoreWebView2DownloadStartingEventArgs e, bool isPrivate, Action<DownloadItem> started)
     {
-        e.Handled = true; // hide Edge's own download UI
+        // Halcyon's own download list replaces Edge's bubble. Except, with SmartScreen off, for programs: the engine
+        // then holds them until you press "Keep", which only its own bubble offers.
+        e.Handled = _settings.Current.SmartScreen || !DownloadSafety.IsRunnable(e.ResultFilePath);
         var op = e.DownloadOperation;
 
         var folder = _settings.Current.DownloadDirectory;
@@ -177,6 +194,13 @@ internal sealed class DownloadManager
     {
         _db.Downloads.ClearFinished();
         foreach (var item in Items.Where(i => !i.IsActive).ToList()) Items.Remove(item);
+    }
+
+    /// <summary>Clear-on-exit: the whole list goes (the files stay on disk). Private-window downloads were never saved.</summary>
+    public void ForgetAll()
+    {
+        _db.Downloads.Clear();
+        foreach (var item in Items.Where(i => !_private.Contains(i)).ToList()) Items.Remove(item);
     }
 
     public int ActiveCount => Items.Count(i => i.IsActive);

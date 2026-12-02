@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
+using Halcyon.Core;
 
 namespace Halcyon.App.Services;
 
@@ -10,7 +11,9 @@ namespace Halcyon.App.Services;
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
-    private static readonly string Id = "Halcyon.Browser." + Environment.UserName;
+    /// <summary>Per user, and per data folder: a copy started with HALCYON_DATA_DIR is a separate browser.</summary>
+    private static string Id => "Halcyon.Browser." + Environment.UserName
+        + (AppPaths.IsDefaultRoot ? "" : "." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(AppPaths.Root.ToLowerInvariant())))[..12]);
     private readonly Mutex _mutex;
     private readonly CancellationTokenSource _cts = new();
 

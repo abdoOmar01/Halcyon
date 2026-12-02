@@ -179,4 +179,5 @@ public sealed class DownloadRepo(HalcyonDatabase db)
 
     public void Delete(long id) => db.Exec("DELETE FROM downloads WHERE id=$id", ("$id", id));
     public void ClearFinished() => db.Exec("DELETE FROM downloads WHERE state<>'InProgress'");
+    public void Clear() => db.Exec("DELETE FROM downloads");
 }

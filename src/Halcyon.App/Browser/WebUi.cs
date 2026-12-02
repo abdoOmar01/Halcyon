@@ -131,6 +131,15 @@ internal static class WebUi
 
     public static void OnPermission(BrowserTab tab, CoreWebView2PermissionRequestedEventArgs e)
     {
+        // Notification prompts are off unless you turn them on in Settings: turned down without asking, and not
+        // remembered, so turning prompts on later lets the site ask again. (Sites you already allowed keep working.)
+        if (e.PermissionKind == CoreWebView2PermissionKind.Notifications && !AppServices.Settings.Current.NotificationPrompts)
+        {
+            e.State = CoreWebView2PermissionState.Deny;
+            e.SavesInProfile = false;
+            e.Handled = true;
+            return;
+        }
         if (Describe(e.PermissionKind) is not { } what) return;
         var deferral = e.GetDeferral();
         Application.Current.Dispatcher.BeginInvoke(() =>

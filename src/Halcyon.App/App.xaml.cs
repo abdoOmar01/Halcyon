@@ -12,6 +12,9 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // A separate profile (data, engine profile, vault, session), run alongside the normal one: for testing.
+        if (Environment.GetEnvironmentVariable("HALCYON_DATA_DIR") is { Length: > 0 } dataDir)
+            Halcyon.Core.AppPaths.Root = System.IO.Path.GetFullPath(dataDir);
 
         _instance = new SingleInstance();
         if (!_instance.IsFirst && SingleInstance.Forward(e.Args.Length > 0 ? e.Args : ["--new-window"]))

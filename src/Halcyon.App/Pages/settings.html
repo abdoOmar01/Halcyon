@@ -105,6 +105,15 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 12.5px; }
   .chip button { padding: 2px 6px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 8px; }
+  .checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+  .checks small { color: var(--subtle); font-size: 12px; }
+  .checks input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  .promise { color: var(--text); font-size: 13.5px; margin-bottom: 14px; }
+  .promise ul { margin: 6px 0 10px; padding-left: 20px; }
+  .promise li { margin: 3px 0; }
+  .promise p { margin: 8px 0 4px; }
+  .promise .lead { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .about { color: var(--subtle); font-size: 12.5px; }
   .about code { font-size: 12px; }
 </style>
@@ -198,7 +207,40 @@
   </section>
 
   <section class="glass">
-    <h2>Privacy</h2>
+    <h2>Privacy &amp; security</h2>
+    <div class="field">
+      <label for="https">HTTPS-only mode<small>Sites load over a secure connection. If one doesn't offer it, Halcyon warns you before connecting. Addresses on your own network are left alone.</small></label>
+      <div class="switch"><input type="checkbox" id="https" data-key="httpsOnly"><span></span></div>
+    </div>
+    <div class="field" style="display:block">
+      <label>Sites allowed without HTTPS<small>Ones you chose "Continue to the insecure site" for.</small></label>
+      <div class="chips" id="httpsExceptions"></div>
+    </div>
+    <div class="field">
+      <label for="smartscreen">Check sites and downloads with Microsoft Defender SmartScreen<small>Warns you about phishing sites and harmful downloads. Microsoft is sent the addresses it can't check on this PC, and what you download.</small></label>
+      <div class="switch"><input type="checkbox" id="smartscreen" data-key="smartScreen"><span></span></div>
+    </div>
+    <div class="field">
+      <label for="tracking">Tracking prevention<small id="trackingInfo"></small></label>
+      <select id="tracking" data-key="trackingPrevention">
+        <button><selectedcontent></selectedcontent></button>
+        <option value="balanced"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg></span>Balanced</option>
+        <option value="strict"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>Strict</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="notify">Let sites ask to show notifications<small>When this is off, requests are turned down without asking you. Sites you already allowed keep working.</small></label>
+      <div class="switch"><input type="checkbox" id="notify" data-key="notificationPrompts"><span></span></div>
+    </div>
+    <div class="field" style="display:block">
+      <label>Clear when Halcyon closes<small>Done when the last window closes. Your password vault, bookmarks and settings are never cleared.</small></label>
+      <div class="checks">
+        <label><input type="checkbox" id="exitHistory" data-key="clearHistoryOnExit"> History</label>
+        <label><input type="checkbox" id="exitCookies" data-key="clearCookiesOnExit"> Cookies and site data <small>(signs you out)</small></label>
+        <label><input type="checkbox" id="exitCache" data-key="clearCacheOnExit"> Cached images and files</label>
+        <label><input type="checkbox" id="exitDownloads" data-key="clearDownloadsOnExit"> Downloads list <small>(not the files)</small></label>
+      </div>
+    </div>
     <div class="field">
       <label>Passwords<small>Saved in an encrypted vault on this PC, locked with your master password. You can export them any time.</small></label>
       <a class="btn" href="passwords.html">Manage passwords</a>
@@ -223,6 +265,21 @@
 
   <section class="glass about">
     <h2 style="color:var(--text)">About Halcyon</h2>
+    <div class="promise">
+      <p class="lead">Halcyon's promise</p>
+      <ul>
+        <li><b>No AI.</b> Halcyon has none, and it switches off the AI features built into its web engine.</li>
+        <li><b>No account, no telemetry.</b> Halcyon never reports what you do, and there's nothing to sign in to.</li>
+        <li><b>Your data stays on this PC</b>, and you can take it with you: passwords export as a CSV file.</li>
+      </ul>
+      <p>What goes over the network, apart from the sites you visit:</p>
+      <ul>
+        <li>What you type in the address bar goes to your search engine, for suggestions. You can turn this off above.</li>
+        <li>If SmartScreen is on (above), Microsoft checks the addresses it can't check on this PC, and your downloads.</li>
+        <li>Once a week, Halcyon downloads the EasyList and EasyPrivacy filter lists from easylist.to.</li>
+        <li>The web engine, Microsoft Edge WebView2, updates itself through Windows. It sends Microsoft diagnostic data as set in Windows Settings → Privacy &amp; security → Diagnostics &amp; feedback.</li>
+      </ul>
+    </div>
     <div id="about"></div>
   </section>
 </main>
@@ -259,6 +316,20 @@
     $('suspend').value = s.suspendTabsAfterMinutes;
     $('dlFolder').textContent = s.downloadFolder;
     $('abInfo').textContent = `${s.adBlockRules.toLocaleString()} rules loaded` + (s.adBlockUpdated ? ` · lists updated ${s.adBlockUpdated}` : ' · downloading lists…');
+    $('https').checked = s.httpsOnly;
+    $('httpsExceptions').innerHTML = s.httpsOnlyExceptions.length
+      ? s.httpsOnlyExceptions.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unexcept="${halcyon.esc(h)}" title="Require HTTPS on this site again">${halcyon.icons.x}</button></span>`).join('')
+      : '<small style="color:var(--subtle)">None</small>';
+    $('smartscreen').checked = s.smartScreen;
+    $('tracking').value = s.trackingPrevention;
+    $('trackingInfo').textContent = s.trackingPrevention === 'strict'
+      ? 'Blocks most trackers across sites. Some sign-ins, videos and embedded content may not work.'
+      : 'Blocks known harmful trackers and most cross-site tracking, without breaking sites.';
+    $('notify').checked = s.notificationPrompts;
+    $('exitHistory').checked = s.clearHistoryOnExit;
+    $('exitCookies').checked = s.clearCookiesOnExit;
+    $('exitCache').checked = s.clearCacheOnExit;
+    $('exitDownloads').checked = s.clearDownloadsOnExit;
     $('allow').innerHTML = s.adBlockAllowList.length
       ? s.adBlockAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-allow="${halcyon.esc(h)}" title="Block on this site again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
@@ -277,6 +348,8 @@
     if (card) return set('theme', card.dataset.themeName);
     const allow = e.target.closest('[data-allow]');
     if (allow) return render(await halcyon.call('adblock.allow', { host: allow.dataset.allow, allowed: false }));
+    const unexcept = e.target.closest('[data-unexcept]');
+    if (unexcept) return render(await halcyon.call('https.unexcept', { host: unexcept.dataset.unexcept }));
     const clear = e.target.closest('[data-clear]');
     if (clear) {
       if (clear.dataset.clear !== 'cache' && !confirm('Are you sure? This cannot be undone.')) return;

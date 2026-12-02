@@ -5,8 +5,10 @@ namespace Halcyon.Core;
 
 public static class AppPaths
 {
-    public static string Root { get; set; } =
+    public static readonly string DefaultRoot =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Halcyon");
+    public static string Root { get; set; } = DefaultRoot;
+    public static bool IsDefaultRoot => string.Equals(Path.GetFullPath(Root).TrimEnd('\\'), DefaultRoot, StringComparison.OrdinalIgnoreCase);
 
     public static string WebData => Path.Combine(Root, "WebView");
     public static string Database => Path.Combine(Root, "halcyon.db");
@@ -111,6 +113,30 @@ public sealed class Settings
 
     /// <summary>The engine's own autofill of addresses and other form fields (kept in its profile; not exportable).</summary>
     public bool AddressAutofill { get; set; } = true;
+    /// <summary>Load plain http:// sites over HTTPS, and warn before any that can't be.</summary>
+    public bool HttpsOnly { get; set; } = true;
+    /// <summary>Hosts you chose "Continue to the insecure site" for.</summary>
+    public List<string> HttpsOnlyExceptions { get; set; } = [];
+
+    /// <summary>
+    /// Microsoft Defender SmartScreen checks sites and downloads against Microsoft's lists of phishing and malware.
+    /// It sends Microsoft the addresses it can't check locally, and what you download.
+    /// </summary>
+    public bool SmartScreen { get; set; } = true;
+
+    /// <summary>The engine's tracking prevention: "balanced" or "strict".</summary>
+    public string TrackingPrevention { get; set; } = "balanced";
+
+    /// <summary>Let sites ask to show notifications. Off: such requests are turned down quietly.</summary>
+    public bool NotificationPrompts { get; set; }
+
+    /// <summary>What's cleared when the last Halcyon window closes. The password vault never is.</summary>
+    public bool ClearHistoryOnExit { get; set; }
+    public bool ClearCookiesOnExit { get; set; }
+    public bool ClearCacheOnExit { get; set; }
+    public bool ClearDownloadsOnExit { get; set; }
+    [JsonIgnore] public bool ClearsAnythingOnExit => ClearHistoryOnExit || ClearCookiesOnExit || ClearCacheOnExit || ClearDownloadsOnExit;
+
     public bool AdBlock { get; set; } = true;
     public List<string> AdBlockAllowList { get; set; } = [];
     public bool RestoreSession { get; set; } = true;

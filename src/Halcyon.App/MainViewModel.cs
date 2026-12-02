@@ -134,7 +134,12 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
             foreach (var t in Tabs) _ = t.RefreshAppearanceAsync();
         }
         foreach (var t in Tabs)
-            if (t.Core is { } c && c.Settings.IsGeneralAutofillEnabled != s.AddressAutofill) c.Settings.IsGeneralAutofillEnabled = s.AddressAutofill;
+            if (t.Core is { } c)
+            {
+                if (c.Settings.IsGeneralAutofillEnabled != s.AddressAutofill) c.Settings.IsGeneralAutofillEnabled = s.AddressAutofill;
+                BrowserTab.ApplyTrackingPrevention(c);
+                if (c.Settings.IsReputationCheckingRequired != s.SmartScreen) c.Settings.IsReputationCheckingRequired = s.SmartScreen;
+            }
         if (s.SoundEffects != _lastSounds)
         {
             _lastSounds = s.SoundEffects;

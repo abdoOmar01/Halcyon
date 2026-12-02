@@ -109,6 +109,9 @@ internal static class PageBridge
             case "settings.set":
                 ApplySetting(Str(a, "key"), a["value"]);
                 return SettingsInfo();
+            case "https.unexcept":
+                AppServices.Settings.Update(s => s.HttpsOnlyExceptions.Remove(HttpsOnly.HostKey(Str(a, "host"))));
+                return SettingsInfo();
             case "settings.pickFolder":
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = settings.Current.DownloadDirectory };
@@ -327,6 +330,15 @@ internal static class PageBridge
             showBookmarksBar = s.ShowBookmarksBar,
             suspendTabsAfterMinutes = s.SuspendTabsAfterMinutes,
             downloadFolder = s.DownloadDirectory,
+            httpsOnly = s.HttpsOnly,
+            smartScreen = s.SmartScreen,
+            httpsOnlyExceptions = s.HttpsOnlyExceptions,
+            trackingPrevention = s.TrackingPrevention,
+            notificationPrompts = s.NotificationPrompts,
+            clearHistoryOnExit = s.ClearHistoryOnExit,
+            clearCookiesOnExit = s.ClearCookiesOnExit,
+            clearCacheOnExit = s.ClearCacheOnExit,
+            clearDownloadsOnExit = s.ClearDownloadsOnExit,
         };
     }
 
@@ -350,6 +362,14 @@ internal static class PageBridge
                 case "colorScheme": s.ColorScheme = v?.GetValue<string>() == "system" ? "system" : "theme"; break;
                 case "restoreSession": s.RestoreSession = v?.GetValue<bool>() ?? true; break;
                 case "showBookmarksBar": s.ShowBookmarksBar = v?.GetValue<bool>() ?? true; break;
+                case "smartScreen": s.SmartScreen = v?.GetValue<bool>() ?? true; break;
+                case "httpsOnly": s.HttpsOnly = v?.GetValue<bool>() ?? true; break;
+                case "trackingPrevention": s.TrackingPrevention = v?.GetValue<string>() == "strict" ? "strict" : "balanced"; break;
+                case "notificationPrompts": s.NotificationPrompts = v?.GetValue<bool>() ?? false; break;
+                case "clearHistoryOnExit": s.ClearHistoryOnExit = v?.GetValue<bool>() ?? false; break;
+                case "clearCookiesOnExit": s.ClearCookiesOnExit = v?.GetValue<bool>() ?? false; break;
+                case "clearCacheOnExit": s.ClearCacheOnExit = v?.GetValue<bool>() ?? false; break;
+                case "clearDownloadsOnExit": s.ClearDownloadsOnExit = v?.GetValue<bool>() ?? false; break;
                 case "suspendTabsAfterMinutes": s.SuspendTabsAfterMinutes = Math.Clamp(v?.GetValue<int>() ?? 5, 0, 240); break;
                 default: throw new InvalidOperationException($"Unknown setting '{key}'");
             }
