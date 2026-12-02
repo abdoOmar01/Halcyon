@@ -29,12 +29,32 @@ internal sealed partial class DownloadItem : ObservableObject
     public string Status => State switch
     {
         "InProgress" when IsPaused => $"Paused — {Size(Received)}{(Total > 0 ? " of " + Size(Total) : "")}",
-        "InProgress" => Total > 0 ? $"{Size(Received)} of {Size(Total)}" : Size(Received),
+        "InProgress" => (Total > 0 ? $"{Size(Received)} of {Size(Total)}" : Size(Received)) + SpeedText,
         "Completed" => Size(Total > 0 ? Total : Received),
         "Interrupted" => "Failed",
         "Cancelled" => "Cancelled",
         _ => File.Exists(FilePath) ? "Done" : "Removed",
     };
+
+    private readonly DownloadSpeed _speed = new();
+
+    /// <summary>" · 850 KB/s · 5 s left" while it's downloading and the speed is known; empty otherwise.</summary>
+    private string SpeedText
+    {
+        get
+        {
+            if (IsPaused || _speed.BytesPerSecond <= 0) return "";
+            var left = DownloadSpeed.TimeLeft(Received, Total, _speed.BytesPerSecond);
+            return " · " + DownloadSpeed.Format(_speed.BytesPerSecond) + (left.Length > 0 ? " · " + left : "");
+        }
+    }
+
+    /// <summary>Called about once a second while it's downloading (DownloadManager's timer).</summary>
+    internal void SampleSpeed(DateTime now)
+    {
+        _speed.Sample(Received, now);
+        Refresh();
+    }
 
     partial void OnReceivedChanged(long value) => Refresh();
     partial void OnTotalChanged(long value) => Refresh();
@@ -110,10 +130,20 @@ internal sealed class DownloadManager
     private readonly HashSet<DownloadItem> _private = [];
     private long _nextPrivateId = -1;
 
+    /// <summary>Measures the speed of running downloads once a second; runs only while there are any.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _speedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
     public DownloadManager(HalcyonDatabase db, SettingsStore settings)
     {
         _db = db;
         _settings = settings;
+        _speedTimer.Tick += (_, _) =>
+        {
+            var now = DateTime.UtcNow;
+            var active = Items.Where(i => i.IsActive).ToList();
+            foreach (var item in active) item.SampleSpeed(now);
+            if (active.Count == 0) _speedTimer.Stop();
+        };
         foreach (var r in db.Downloads.All(50))
         {
             // Anything "in progress" from a previous run was interrupted.
@@ -174,6 +204,8 @@ internal sealed class DownloadManager
             item.FilePath = op.ResultFilePath;
             if (item.State != "InProgress" && !isPrivate) _db.Downloads.Update(item.Id, item.State, item.Total);
         };
+        item.SampleSpeed(DateTime.UtcNow); // the starting point
+        _speedTimer.Start();
         started(item);
     }
 

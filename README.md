@@ -37,6 +37,7 @@ A small, fast web browser for Windows with a **Frutiger Aero** look: glossy glas
   - **HTTPS-only mode** (on by default). An `http://` address loads over HTTPS instead. If the secure version fails or doesn't answer within 10 s, an Aero warning takes the page's place. It's served locally, so nothing goes over plain HTTP until you choose "Continue to the insecure site", which makes an exception for that site and its subdomains. The page's link carries a per-tab secret, so no website can press it for you. Addresses on your own network (localhost, private IPs, `.local`, single-word names) are left alone. The rules are in `Halcyon.Core/HttpsOnly.cs`, the tab side in `Browser/BrowserTab.Https.cs`.
   - **Microsoft Defender SmartScreen** (on, switchable): phishing and malware warnings, shown on the engine's own red warning page. Without it, the engine holds every program download for a "Keep" click in Edge's download bubble, so with SmartScreen off that bubble is shown for programs.
   - Opening a downloaded program (`.exe`, `.msi`, `.bat`, scripts…) always asks first, with "Don't open" as the default.
+- Downloads show their speed and time left while running ("4.9 MB of 8 MB · 476 KB/s · 7 s left"), smoothed so the numbers don't jump (`Halcyon.Core/DownloadSpeed.cs`).
   - Tracking prevention: Balanced or Strict.
   - Notification requests are turned down without asking unless you allow sites to ask.
   - Clear on exit: history, cookies and site data, cache, and the downloads list, when the last normal window closes. The vault is never cleared.

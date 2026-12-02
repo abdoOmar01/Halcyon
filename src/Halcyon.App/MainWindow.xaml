@@ -751,7 +751,7 @@
                                                                  IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                                                                  Foreground="{DynamicResource AccentBrush}" Background="#30FFFFFF" BorderThickness="0"
                                                                  Visibility="{Binding IsActive, Converter={StaticResource Vis}}"/>
-                                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}"/>
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
                                                     <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Pause / resume" AutomationProperties.Name="Pause / resume"
