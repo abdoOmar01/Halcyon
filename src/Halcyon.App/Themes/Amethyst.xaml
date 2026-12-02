@@ -1,0 +1,65 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Amethyst: deep violet glass, lavender toolbar, pink-lilac glow -->
+    <sys:Boolean x:Key="IsDark">False</sys:Boolean>
+    <Color x:Key="GlowColor">#FFC27CFF</Color>
+    <Color x:Key="AccentColor">#FF7B32C4</Color>
+
+    <LinearGradientBrush x:Key="FrameBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D0B89BEB" Offset="0"/>
+        <GradientStop Color="#E07A4FC8" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="FallbackFrameBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFC3A8F0" Offset="0"/>
+        <GradientStop Color="#FF7E52CC" Offset="0.6"/>
+        <GradientStop Color="#FFB27BD6" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Fully opaque: a partly see-through bar over the glass showed square patches where WPF redrew hovered buttons -->
+    <LinearGradientBrush x:Key="ToolbarBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFEFE6FC" Offset="0"/>
+        <GradientStop Color="#FFE2D3F7" Offset="0.5"/>
+        <GradientStop Color="#FFD3BEF0" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="ToolbarEdgeBrush" Color="#FFA07FD0"/>
+
+    <LinearGradientBrush x:Key="TabActiveBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFF9F5FF" Offset="0"/>
+        <GradientStop Color="#F4EFE6FC" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="TabInactiveBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#70FFFFFF" Offset="0"/>
+        <GradientStop Color="#35D9C4FF" Offset="0.5"/>
+        <GradientStop Color="#30A98AE6" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="TabHoverBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#B0FFFFFF" Offset="0"/>
+        <GradientStop Color="#70E2D0FF" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TabBorderBrush" Color="#B07A55B8"/>
+
+    <RadialGradientBrush x:Key="OrbBrush" GradientOrigin="0.5,0.85" Center="0.5,0.7" RadiusX="0.75" RadiusY="0.75">
+        <GradientStop Color="#FFE3B0FF" Offset="0"/>
+        <GradientStop Color="#FF8442D6" Offset="0.55"/>
+        <GradientStop Color="#FF4A1690" Offset="1"/>
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="OrbBorderBrush" Color="#FF3D1275"/>
+
+    <SolidColorBrush x:Key="OmniboxBrush" Color="#FFFFFFFF"/>
+    <LinearGradientBrush x:Key="OmniboxBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FF9473C4" Offset="0"/>
+        <GradientStop Color="#FFCDB6EA" Offset="1"/>
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="TextBrush" Color="#FF27103F"/>
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="#FF6A5490"/>
+    <SolidColorBrush x:Key="IconBrush" Color="#FF5E26A3"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF7B32C4"/>
+    <SolidColorBrush x:Key="PopupBrush" Color="#FAF8F2FF"/>
+    <SolidColorBrush x:Key="HighlightBrush" Color="#4DA56CE8"/>
+    <LinearGradientBrush x:Key="CaptionBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#B0E8DAFF" Offset="0"/>
+        <GradientStop Color="#B06B3BB8" Offset="1"/>
+    </LinearGradientBrush>
+</ResourceDictionary>

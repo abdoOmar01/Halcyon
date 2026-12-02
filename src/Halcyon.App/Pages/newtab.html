@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Tab</title>
+<link rel="stylesheet" href="aero.css">
+<style>
+  main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 11vh 20px 60px; }
+  /* Empty space lets the pointer through to the bubbles; the logo, search box and tiles stay clickable. */
+  main { pointer-events: none; }
+  main > * { pointer-events: auto; }
+
+  .brand { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; user-select: none; }
+  .brand .orb { width: 74px; height: 74px; box-shadow: 0 6px 22px rgba(0,60,140,.35), 0 0 30px var(--glow), inset 0 0 0 1px rgba(255,255,255,.4); }
+  .brand .orb svg { width: 108.7%; height: 108.7%; } /* 24-unit grid over a 22-unit orb, as in the app icon */
+  .word {
+    font-size: 64px; font-weight: 300; letter-spacing: 1px; line-height: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #eaf7ff 45%, var(--accent-2) 52%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 2px rgba(0,50,120,.35));
+    -webkit-box-reflect: below -6px linear-gradient(transparent 55%, rgba(255,255,255,.28));
+  }
+
+  form.search { width: min(620px, 92vw); position: relative; }
+  form.search .pill-input { height: 50px; padding-left: 50px; font-size: 16px; }
+  form.search > svg { position: absolute; left: 18px; top: 15px; width: 20px; height: 20px; color: var(--subtle); }
+
+  /* Suggestions: a glass list under the search pill, like the address bar's */
+  .suggest { position: absolute; left: 6px; right: 6px; top: 58px; z-index: 5; padding: 6px; border-radius: 14px;
+    background: linear-gradient(180deg, var(--glass-strong), var(--glass-strong)); }
+  .suggest[hidden] { display: none; }
+  .suggest .row { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 9px;
+    border: 1px solid transparent; cursor: default; white-space: nowrap; overflow: hidden; font-size: 14px; }
+  .suggest .row svg { flex: none; width: 15px; height: 15px; color: var(--subtle); }
+  .suggest .row .t { overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 70%; }
+  .suggest .row .d { color: var(--subtle); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .suggest .row:hover { background: rgba(255,255,255,.35); }
+  .suggest .row.sel { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35)); border-color: var(--accent); box-shadow: 0 0 10px var(--glow); }
+  [data-theme="night"] .suggest .row:hover { background: rgba(255,255,255,.08); }
+  [data-theme="night"] .suggest .row.sel { background: rgba(255,255,255,.14); }
+
+  .tiles { margin-top: 40px; width: min(760px, 94vw); display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; }
+  .tile {
+    text-decoration: none; color: var(--text); padding: 16px 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 9px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .tile:hover { transform: translateY(-3px); box-shadow: var(--shadow), 0 0 0 1px var(--accent-2), 0 0 18px var(--glow); }
+  .tile .orb { width: 44px; height: 44px; font-size: 19px;
+    --hh: calc(var(--h) * 1deg + var(--hue-shift));
+    background: radial-gradient(circle at 50% 85%, hsl(var(--hh) 100% 78%), hsl(var(--hh) 75% 48%) 55%, hsl(var(--hh) 80% 30%)); border-color: hsl(var(--hh) 80% 28%); }
+  .tile span { font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; }
+  .tile.bookmark .orb::before { content: "★"; position: absolute; right: -4px; top: -6px; font-size: 13px; color: #ffd34d; text-shadow: 0 0 3px rgba(150,90,0,.6); z-index: 2; }
+
+  .gadget { position: fixed; top: 18px; right: 20px; z-index: 2; padding: 10px 18px 12px; text-align: right; user-select: none; }
+  .gadget .t { font-size: 30px; font-weight: 300; line-height: 1.1; }
+  .gadget .d { font-size: 12px; color: var(--subtle); }
+
+  .hint { margin-top: 30px; color: var(--subtle); font-size: 12.5px; text-align: center; }
+  /* Private windows (html[data-private]): say so, and don't show history-based tiles. */
+  .private-note { display: none; margin-top: 34px; width: min(620px, 92vw); padding: 16px 20px; gap: 14px; align-items: flex-start; }
+  .private-note svg { flex: none; width: 34px; height: 34px; color: var(--accent); filter: drop-shadow(0 0 8px var(--glow)); }
+  .private-note b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .private-note p { margin: 0; color: var(--subtle); font-size: 12.5px; line-height: 1.5; }
+  [data-private] .private-note { display: flex; }
+  [data-private] .tiles, [data-private] .hint { display: none !important; }
+  .hint kbd { font: 11px "Segoe UI"; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--glass); }
+</style>
+</head>
+<body>
+<div class="gadget glass" aria-hidden="true"><div class="t" id="clock"></div><div class="d" id="date"></div></div>
+<main>
+  <div class="brand">
+    <div class="orb">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round"><path d="M 4,11 C 5.3,9.46 6.55,8 8,8 C 9.45,8 10.7,9.46 12,11 C 13.3,12.54 14.55,14 16,14 C 17.45,14 18.7,12.54 20,11"/></svg>
+    </div>
+    <div class="word">Halcyon</div>
+  </div>
+
+  <form class="search" id="search" autocomplete="off">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2L20 20"/></svg>
+    <input class="pill-input" id="q" placeholder="Search the web or type an address" aria-label="Search" autofocus
+           role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+    <div class="suggest glass" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+  </form>
+
+  <div class="private-note glass" role="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10c0-2 2-3 4.5-3 1.8 0 3 .8 4.5 .8S14.7 7 16.5 7C19 7 21 8 21 10c0 2.8-1.6 5-4 5-1.8 0-2.6-1.4-5-1.4S8.8 15 7 15c-2.4 0-4-2.2-4-5z"/><circle cx="8" cy="10.6" r="1.3"/><circle cx="16" cy="10.6" r="1.3"/></svg>
+    <div><b>You're browsing privately</b>
+      <p>Pages you visit in this window aren't saved to your history, and its cookies and site data are forgotten when you close every private window. Downloads and bookmarks you make are kept.</p></div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+  <div class="hint" id="hint" hidden>Sites you visit often and your bookmarks will appear here. &nbsp;<kbd>Ctrl</kbd>+<kbd>D</kbd> bookmarks a page.</div>
+</main>
+
+<script src="halcyon.js"></script>
+<script>
+  halcyon.bubbles(16, { interactive: true });
+
+  const q = document.getElementById('q');
+  // Ready to type as soon as the tab opens, and again whenever the tab regains focus with nothing else focused.
+  const focusSearch = () => { if (document.activeElement === document.body || document.activeElement === null) q.focus(); };
+  focusSearch();
+  window.addEventListener('focus', focusSearch);
+  // Ctrl+L / Alt+D / F6 on this page: the address bar is hidden here, so this box takes the keyboard.
+  halcyon.on('focusSearch', () => { q.focus(); q.select(); });
+
+  // ---- Suggestions: the same list as the address bar (history, bookmarks, and the search engine's) ----
+  const box = document.getElementById('suggest');
+  const globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>';
+  const icon = { search: halcyon.icons.search, suggest: halcyon.icons.search, url: globe, bookmark: halcyon.icons.star, history: halcyon.icons.clock };
+  let rows = [], sel = -1, seq = 0;
+
+  function show(list, keepUrl) {
+    rows = list;
+    const kept = keepUrl ? rows.findIndex((r) => r.url === keepUrl) : -1;
+    sel = kept >= 0 ? kept : rows.length ? 0 : -1;
+    box.innerHTML = rows.map((r, i) => `
+      <div class="row${i === sel ? ' sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
+        ${icon[r.kind] || ''}<span class="t">${halcyon.esc(r.text)}</span>${r.kind === 'suggest' ? '' : `<span class="d">— ${halcyon.esc(r.detail)}</span>`}
+      </div>`).join('');
+    box.hidden = rows.length === 0;
+    q.setAttribute('aria-expanded', String(!box.hidden));
+  }
+  const hide = () => { seq++; show([]); };
+
+  const askWeb = halcyon.debounce(async (text, n) => {
+    const list = await halcyon.call('suggest', { text, web: true }).catch(() => null);
+    if (list && n === seq && !box.hidden) show(list, rows[sel]?.url);
+  }, 120);
+
+  q.addEventListener('input', async () => {
+    const text = q.value, n = ++seq;
+    if (!text.trim()) return show([]);
+    const list = await halcyon.call('suggest', { text }).catch(() => []);
+    if (n !== seq) return; // typed on since
+    show(list);
+    askWeb(text, n);
+  });
+  q.addEventListener('keydown', (e) => {
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      show(rows, rows[sel].url);
+    } else if (e.key === 'Escape') { e.preventDefault(); hide(); }
+  });
+  q.addEventListener('blur', () => setTimeout(hide, 120));
+
+  const open = (row, newTab) => { hide(); halcyon.call('navigate', { text: row.url, newTab }); };
+  // mousedown, not click: the box would lose focus (and close the list) first
+  box.addEventListener('mousedown', (e) => {
+    const row = e.target.closest('.row');
+    if (!row || e.button === 2) return;
+    e.preventDefault();
+    open(rows[+row.dataset.i], e.button === 1 || e.ctrlKey);
+  });
+
+  document.getElementById('search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!box.hidden && rows[sel]) return open(rows[sel], false);
+    if (q.value.trim()) halcyon.call('navigate', { text: q.value });
+  });
+
+  function tick() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    document.getElementById('date').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+  tick(); setInterval(tick, 15000);
+
+  halcyon.call('topSites').then((sites) => {
+    const box = document.getElementById('tiles');
+    if (!sites.length) { document.getElementById('hint').hidden = false; return; }
+    box.innerHTML = sites.map((s) => `
+      <a class="tile glass${s.bookmark ? ' bookmark' : ''}" href="${halcyon.esc(s.url)}" title="${halcyon.esc(s.title || s.url)}">
+        <div class="orb" style="--h:${halcyon.hue(s.url)}">${halcyon.esc(halcyon.initial(s.title, s.url))}</div>
+        <span>${halcyon.esc(s.title || halcyon.host(s.url))}</span>
+      </a>`).join('');
+  }).catch(() => {});
+</script>
+</body>
+</html>

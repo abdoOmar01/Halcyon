@@ -1,0 +1,514 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Text.Json;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Web.WebView2.Core;
+using Halcyon.App.Browser;
+using Halcyon.App.Services;
+using Halcyon.Core;
+
+namespace Halcyon.App;
+
+internal interface IBrowserShell
+{
+    /// <summary>A private window: tabs use an in-memory profile and nothing is saved.</summary>
+    bool IsPrivate { get; }
+    BrowserTab OpenTab(string url, bool background = false);
+    void Activate(BrowserTab tab);
+    void ResetCosmetics();
+    /// <summary>One of this window's tabs started a download (the window shows its flyout).</summary>
+    void OnDownloadStarted(DownloadItem item);
+}
+
+internal sealed record SuggestionItem(string Text, string Detail, string Url, string Kind);
+
+internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, IDisposable
+{
+    public bool IsPrivate { get; }
+    /// <summary>Something worth saving changed (tabs, pages, selection); the window manager saves a moment later.</summary>
+    public event Action? SessionChanged;
+    private readonly Action _onBookmarksChanged;
+    private readonly Action _onThemeChanged;
+
+    private readonly Stack<(string Url, int Index, List<NavEntry> History, int HistoryIndex)> _closed = new();
+    private readonly DispatcherTimer _suspendTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+
+    public ObservableCollection<BrowserTab> Tabs { get; } = [];
+    public ObservableCollection<Bookmark> Bookmarks { get; } = [];
+    public ObservableCollection<SuggestionItem> Suggestions { get; } = [];
+    public ObservableCollection<DownloadItem> Downloads => AppServices.Downloads.Items;
+
+    [ObservableProperty] public partial BrowserTab? SelectedTab { get; set; }
+    [ObservableProperty] public partial bool ShowBookmarksBar { get; set; }
+    [ObservableProperty] public partial bool IsSiteAdblockOn { get; set; } = true;
+    /// <summary>Compact layout: no tab strip, one top bar; tabs live in the Tab Overview.</summary>
+    [ObservableProperty] public partial bool IsCompactLayout { get; set; }
+    /// <summary>The Tab Overview is showing (the window runs the open/close animations).</summary>
+    [ObservableProperty] public partial bool IsTabOverviewOpen { get; set; }
+    public event Action<bool>? TabOverviewRequested;
+
+    /// <summary>Set by the window: puts the tab's WebView2 into the visual tree and initializes it.</summary>
+    public Func<BrowserTab, bool, Task>? AttachView { get; set; }
+    public Action<BrowserTab>? DetachView { get; set; }
+    public event Action? FindRequested;
+    public event Action? CloseWindowRequested;
+    public event Action<bool>? FullScreenRequested;
+    public event Action<DownloadItem>? DownloadStarted;
+
+    public MainViewModel(bool isPrivate = false)
+    {
+        IsPrivate = isPrivate;
+        ShowBookmarksBar = AppServices.Settings.Current.ShowBookmarksBar;
+        IsCompactLayout = AppServices.Settings.Current.TabLayout == "compact";
+        ReloadBookmarks();
+        _onBookmarksChanged = () =>
+        {
+            ReloadBookmarks();
+            foreach (var t in Tabs) t.RefreshBookmarkState();
+        };
+        _onThemeChanged = () =>
+        {
+            foreach (var t in Tabs)
+            {
+                PageBridge.Push(t, "theme", PageBridge.ThemeInfo(t));
+                _ = t.RefreshAppearanceAsync();
+            }
+        };
+        AppServices.Db.Bookmarks.Changed += _onBookmarksChanged;
+        AppServices.Settings.Changed += OnSettingsChanged;
+        VaultService.StateChanged += OnVaultChanged;
+        AppServices.AdBlock.Reloaded += ResetCosmetics;
+        ThemeManager.Changed += _onThemeChanged;
+        Tabs.CollectionChanged += (_, _) => SessionChanged?.Invoke();
+        _suspendTimer.Tick += async (_, _) => await SuspendIdleTabsAsync();
+        _suspendTimer.Start();
+    }
+
+    public void OnDownloadStarted(DownloadItem item) => DownloadStarted?.Invoke(item);
+
+    /// <summary>The window closed: close its tabs and stop listening to app-wide events.</summary>
+    public void Dispose()
+    {
+        _suspendTimer.Stop();
+        AppServices.Db.Bookmarks.Changed -= _onBookmarksChanged;
+        AppServices.Settings.Changed -= OnSettingsChanged;
+        VaultService.StateChanged -= OnVaultChanged;
+        AppServices.AdBlock.Reloaded -= ResetCosmetics;
+        ThemeManager.Changed -= _onThemeChanged;
+        foreach (var t in Tabs.ToList())
+        {
+            t.PropertyChanged -= OnTabPropertyChanged;
+            t.Close();
+        }
+    }
+
+    private void ReloadBookmarks()
+    {
+        Bookmarks.Clear();
+        foreach (var b in AppServices.Db.Bookmarks.All()) Bookmarks.Add(b);
+    }
+
+    private string _lastTheme = AppServices.Settings.Current.Theme;
+    private bool _lastAdBlock = AppServices.Settings.Current.AdBlock;
+    private (bool, string) _lastAppearance = (AppServices.Settings.Current.AeroWebTouches, AppServices.Settings.Current.ColorScheme);
+    private bool _lastSounds = AppServices.Settings.Current.SoundEffects;
+
+    /// <summary>Open Passwords pages redraw when the vault locks, unlocks or changes (in any window).</summary>
+    private void OnVaultChanged()
+    {
+        foreach (var t in Tabs) if (t.InternalPage == "passwords") PageBridge.Push(t, "vault", null);
+    }
+
+    private void OnSettingsChanged(Settings s)
+    {
+        ShowBookmarksBar = s.ShowBookmarksBar;
+        IsCompactLayout = s.TabLayout == "compact";
+        if (s.Theme != _lastTheme) { _lastTheme = s.Theme; ThemeManager.Apply(s.Theme); }
+        if (s.AdBlock != _lastAdBlock) { _lastAdBlock = s.AdBlock; ResetCosmetics(); }
+        if ((s.AeroWebTouches, s.ColorScheme) != _lastAppearance)
+        {
+            _lastAppearance = (s.AeroWebTouches, s.ColorScheme);
+            foreach (var t in Tabs) _ = t.RefreshAppearanceAsync();
+        }
+        foreach (var t in Tabs)
+            if (t.Core is { } c && c.Settings.IsGeneralAutofillEnabled != s.AddressAutofill) c.Settings.IsGeneralAutofillEnabled = s.AddressAutofill;
+        if (s.SoundEffects != _lastSounds)
+        {
+            _lastSounds = s.SoundEffects;
+            foreach (var t in Tabs) PageBridge.Push(t, "theme", PageBridge.ThemeInfo(t)); // open New Tab pages pop silently now, or not
+        }
+        UpdateSiteAdblock();
+    }
+
+    // ---- Tabs ------------------------------------------------------------------------------
+
+    public void Activate(BrowserTab tab)
+    {
+        if (!Tabs.Contains(tab)) return;
+        SelectedTab = tab;
+        LeaveTabOverview();
+    }
+
+    /// <summary>A command opened or picked a tab while the Tab Overview is up: go to it rather than leaving it behind the cards.</summary>
+    private void LeaveTabOverview()
+    {
+        if (IsTabOverviewOpen) TabOverviewRequested?.Invoke(false);
+    }
+
+    public BrowserTab OpenTab(string url, bool background = false) => AddTab(new BrowserTab(url), background, Tabs.Count);
+
+    private BrowserTab AddTab(BrowserTab tab, bool background, int index, bool create = true)
+    {
+        tab.Owner = this;
+        tab.NewWindowRequested += OnNewWindowRequested;
+        tab.CloseRequested += t => RemoveTab(t); // the page closed itself: no sound
+        tab.FullScreenChanged += (t, full) => { if (t == SelectedTab) FullScreenRequested?.Invoke(full); };
+        tab.PropertyChanged += OnTabPropertyChanged;
+        // Pinned tabs stay first: other tabs never land among them.
+        index = tab.IsPinned ? Math.Min(index, PinnedCount) : Math.Max(index, PinnedCount);
+        Tabs.Insert(Math.Clamp(index, 0, Tabs.Count), tab);
+        if (create && !background) _ = AttachView?.Invoke(tab, true);
+        if (!background || SelectedTab is null) SelectedTab = tab;
+        if (!background) LeaveTabOverview();
+        return tab;
+    }
+
+    private async void OnNewWindowRequested(BrowserTab source, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        // Hand the popup a real WebView so window.opener / OAuth flows keep working.
+        var deferral = e.GetDeferral();
+        try
+        {
+            var tab = AddTab(new BrowserTab(e.Uri), background: false, Tabs.IndexOf(source) + 1, create: false);
+            if (AttachView is not null) await AttachView(tab, false);
+            if (tab.Core is { } core) { e.NewWindow = core; e.Handled = true; }
+        }
+        finally { deferral.Complete(); }
+    }
+
+    private void OnTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender == SelectedTab && e.PropertyName is nameof(BrowserTab.Url)) UpdateSiteAdblock();
+        if (e.PropertyName is nameof(BrowserTab.Url) or nameof(BrowserTab.Title) or nameof(BrowserTab.CanGoBack) or nameof(BrowserTab.CanGoForward))
+            SessionChanged?.Invoke();
+    }
+
+    partial void OnSelectedTabChanged(BrowserTab? oldValue, BrowserTab? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.IsSelected = false;
+            oldValue.LastActive = DateTime.UtcNow;
+            _ = oldValue.CapturePreviewAsync(); // still on screen for this instant: snapshot it for the Tab Overview
+        }
+        SessionChanged?.Invoke();
+        if (newValue is null) return;
+        newValue.IsSelected = true;
+        newValue.LastActive = DateTime.UtcNow;
+        if (newValue.View is null) _ = AttachView?.Invoke(newValue, true);
+        newValue.Resume();
+        UpdateSiteAdblock();
+    }
+
+    /// <summary>Halcyon orb / Ctrl+Shift+A. The window does the work (snapshots, animations).</summary>
+    [RelayCommand]
+    private void ToggleTabOverview() => TabOverviewRequested?.Invoke(!IsTabOverviewOpen);
+
+    [RelayCommand] private void NewWindow() => WindowManager.Open(isPrivate: false);
+    [RelayCommand] private void NewPrivateWindow() => WindowManager.Open(isPrivate: true);
+
+    [RelayCommand]
+    private void NewTab()
+    {
+        OpenTab(InternalPages.Url("newtab")); // focus goes to the page's search box once it loads
+    }
+
+    [RelayCommand]
+    private void CloseTab(BrowserTab? tab)
+    {
+        if (RemoveTab(tab ?? SelectedTab)) SoundFx.Play(Sound.Tick);
+    }
+
+    private bool RemoveTab(BrowserTab? tab)
+    {
+        if (tab is null || !Tabs.Contains(tab)) return false;
+        var index = Tabs.IndexOf(tab);
+        if (!tab.IsInternal || tab.Url != InternalPages.Url("newtab"))
+            _closed.Push((tab.Url, index, [.. tab.NavHistory.Entries], tab.NavHistory.Index)); // Ctrl+Shift+T brings its history back too
+
+        if (tab == SelectedTab && Tabs.Count > 1)
+            SelectedTab = Tabs[index + 1 < Tabs.Count ? index + 1 : index - 1];
+        Tabs.Remove(tab);
+        tab.PropertyChanged -= OnTabPropertyChanged;
+        DetachView?.Invoke(tab);
+        tab.Close();
+        if (Tabs.Count == 0) CloseWindowRequested?.Invoke();
+        return true;
+    }
+
+    [RelayCommand]
+    private void ReopenClosedTab()
+    {
+        if (_closed.Count == 0) return;
+        var (url, index, history, historyIndex) = _closed.Pop();
+        var tab = new BrowserTab(url);
+        if (history.Count > 0) tab.RestoreHistory(history, historyIndex);
+        AddTab(tab, false, index);
+    }
+
+    private int PinnedCount => Tabs.Count(t => t.IsPinned);
+
+    /// <summary>Drag-to-reorder: moves a tab, but only within its group (pinned tabs first, then the rest).</summary>
+    public bool MoveTab(BrowserTab tab, int index)
+    {
+        var from = Tabs.IndexOf(tab);
+        if (from < 0) return false;
+        var pinned = PinnedCount;
+        index = tab.IsPinned ? Math.Clamp(index, 0, pinned - 1) : Math.Clamp(index, pinned, Tabs.Count - 1);
+        if (index == from) return false;
+        Tabs.Move(from, index);
+        return true;
+    }
+
+    [RelayCommand]
+    private void TogglePin(BrowserTab? tab)
+    {
+        tab ??= SelectedTab;
+        if (tab is null) return;
+        var from = Tabs.IndexOf(tab);
+        if (tab.IsPinned)
+        {
+            tab.IsPinned = false;
+            Tabs.Move(from, PinnedCount);   // first of the unpinned tabs
+        }
+        else
+        {
+            Tabs.Move(from, PinnedCount);   // last of the pinned tabs
+            tab.IsPinned = true;
+        }
+        SessionChanged?.Invoke();
+    }
+
+    [RelayCommand] private void NextTab() => CycleTab(1);
+    [RelayCommand] private void PreviousTab() => CycleTab(-1);
+
+    private void CycleTab(int delta)
+    {
+        if (Tabs.Count < 2 || SelectedTab is null) return;
+        SelectedTab = Tabs[(Tabs.IndexOf(SelectedTab) + delta + Tabs.Count) % Tabs.Count];
+    }
+
+    [RelayCommand]
+    private void SelectTabNumber(string n)
+    {
+        if (Tabs.Count == 0 || !int.TryParse(n, out var i)) return;
+        SelectedTab = i == 9 ? Tabs[^1] : Tabs[Math.Min(i - 1, Tabs.Count - 1)];
+    }
+
+    [RelayCommand]
+    private void DuplicateTab(BrowserTab? tab)
+    {
+        tab ??= SelectedTab;
+        if (tab is not null) AddTab(new BrowserTab(tab.Url, tab.Title), false, Tabs.IndexOf(tab) + 1);
+    }
+
+    [RelayCommand]
+    private void CloseOtherTabs(BrowserTab? tab)
+    {
+        tab ??= SelectedTab;
+        var closed = false;
+        foreach (var t in Tabs.Where(t => t != tab).ToList()) closed |= RemoveTab(t);
+        if (closed) SoundFx.Play(Sound.Tick);
+    }
+
+    [RelayCommand]
+    private void ToggleMute(BrowserTab? tab) => (tab ?? SelectedTab)?.ToggleMute();
+
+    // ---- Navigation ------------------------------------------------------------------------
+
+    [RelayCommand]
+    public void Navigate(string? text)
+    {
+        var url = Omnibox.Resolve(text, AppServices.Settings.Current.SearchTemplate);
+        if (url is null) return;
+        if (SelectedTab is null) OpenTab(url);
+        else SelectedTab.Navigate(url);
+        Suggestions.Clear();
+    }
+
+    // Through the tab: its history may include pages remembered from a previous session.
+    [RelayCommand] private void Back() => SelectedTab?.GoBack();
+    [RelayCommand] private void Forward() => SelectedTab?.GoForward();
+    [RelayCommand] private void Home() => SelectedTab?.Navigate(AppServices.Settings.Current.HomeUrl);
+
+    [RelayCommand]
+    private void ReloadOrStop()
+    {
+        if (SelectedTab?.Core is not { } core) return;
+        if (SelectedTab.IsLoading) core.Stop(); else core.Reload();
+    }
+
+    [RelayCommand] private void Reload() => SelectedTab?.Core?.Reload();
+
+    [RelayCommand]
+    private void HardReload() =>
+        _ = SelectedTab?.Core?.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}");
+
+    [RelayCommand]
+    private void OpenPage(string name)
+    {
+        var url = InternalPages.Url(name);
+        var existing = Tabs.FirstOrDefault(t => t.Url.StartsWith(url, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null) SelectedTab = existing;
+        else if (SelectedTab is { IsInternal: true } t && t.Url.StartsWith(InternalPages.Url("newtab"))) t.Navigate(url);
+        else OpenTab(url);
+        LeaveTabOverview(); // History, Settings, Downloads… show right away, even from the Tab Overview
+    }
+
+    [RelayCommand]
+    private async Task ToggleReader()
+    {
+        var tab = SelectedTab;
+        if (tab is null) return;
+        if (tab.IsInReader)
+        {
+            if (tab.NavHistory.CanGoBack) tab.GoBack();
+            else if (tab.ReaderSourceUrl is { } source) tab.Navigate(source);
+        }
+        else if (tab.IsReaderable) await tab.OpenReaderAsync();
+    }
+
+    /// <summary>Plain command (not a routed one) so it works from menus whatever has keyboard focus.</summary>
+    [RelayCommand] private void Find() => FindRequested?.Invoke();
+
+    [RelayCommand] private void DevTools() => SelectedTab?.Core?.OpenDevToolsWindow();
+    [RelayCommand] private void Print() => SelectedTab?.Core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
+
+    [RelayCommand]
+    private void Zoom(string delta)
+    {
+        if (SelectedTab?.View is not { } v) return;
+        v.ZoomFactor = delta == "0" ? 1.0 : Math.Clamp(v.ZoomFactor + double.Parse(delta, System.Globalization.CultureInfo.InvariantCulture), 0.25, 5.0);
+    }
+
+    // ---- Bookmarks / ad-block -------------------------------------------------------------
+
+    [RelayCommand]
+    private void ToggleBookmark()
+    {
+        var tab = SelectedTab;
+        if (tab is null || tab.IsInternal || string.IsNullOrEmpty(tab.Url)) return;
+        if (AppServices.Db.Bookmarks.Find(tab.Url) is { } b) AppServices.Db.Bookmarks.Remove(b.Id);
+        else AppServices.Db.Bookmarks.Add(tab.Url, tab.Title);
+    }
+
+    [RelayCommand]
+    private void OpenBookmark(Bookmark? b)
+    {
+        if (b is not null) SelectedTab?.Navigate(b.Url);
+    }
+
+    [RelayCommand]
+    private void OpenBookmarkInNewTab(Bookmark? b)
+    {
+        if (b is not null) OpenTab(b.Url, background: true);
+    }
+
+    [RelayCommand]
+    private void RemoveBookmark(Bookmark? b)
+    {
+        if (b is not null) AppServices.Db.Bookmarks.Remove(b.Id);
+    }
+
+    [RelayCommand]
+    private void ToggleSiteAdblock()
+    {
+        var host = SelectedTab?.Host;
+        if (host is null || SelectedTab!.IsInternal) return;
+        AppServices.AdBlock.SetSiteAllowed(host, !AppServices.AdBlock.IsAllowedSite(host));
+        ResetCosmetics();
+        SelectedTab.Core?.Reload();
+    }
+
+    private void UpdateSiteAdblock() =>
+        IsSiteAdblockOn = AppServices.Settings.Current.AdBlock && !AppServices.AdBlock.IsAllowedSite(SelectedTab?.Host);
+
+    public void ResetCosmetics()
+    {
+        foreach (var t in Tabs) t.ResetCosmetics();
+        UpdateSiteAdblock();
+    }
+
+    // ---- Omnibox suggestions ---------------------------------------------------------------
+
+    private CancellationTokenSource? _webSuggest;
+
+    /// <summary>History and bookmarks at once; the search engine's suggestions slot in after the first row a moment later.</summary>
+    public void UpdateSuggestions(string text)
+    {
+        _webSuggest?.Cancel();
+        Suggestions.Clear();
+        foreach (var item in SuggestionBuilder.Local(text)) Suggestions.Add(item);
+        if (Suggestions.Count == 0) return;
+        _webSuggest = new CancellationTokenSource();
+        _ = AddWebSuggestionsAsync(text, _webSuggest.Token);
+    }
+
+    private async Task AddWebSuggestionsAsync(string text, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(120, ct); // typing fast: only ask once the pause comes
+            var web = SuggestionBuilder.Web(text, await SuggestService.GetAsync(text, ct));
+            if (ct.IsCancellationRequested || Suggestions.Count == 0) return;
+            // Insert (rather than rebuild) so the highlighted row stays highlighted.
+            var seen = Suggestions.Select(s => s.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var at = 1;
+            foreach (var row in web.Where(r => seen.Add(r.Url))) Suggestions.Insert(at++, row);
+            while (Suggestions.Count > SuggestionBuilder.MaxRows) Suggestions.RemoveAt(Suggestions.Count - 1);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    // ---- Session & memory ------------------------------------------------------------------
+
+    /// <summary>This window as saved in the session (null for private windows, which are never saved).</summary>
+    public SessionWindow? Snapshot(SessionBounds? bounds, bool maximized)
+    {
+        if (IsPrivate) return null;
+        var tabs = Tabs.Where(t => !string.IsNullOrEmpty(t.Url))
+            .Select(t => new SessionTab(t.Url, t.Title, [.. t.NavHistory.Entries], t.NavHistory.Index, t.IsPinned)).ToList();
+        return tabs.Count == 0 ? null : new SessionWindow(tabs, SelectedTab is null ? 0 : Math.Max(0, Tabs.IndexOf(SelectedTab)), bounds, maximized);
+    }
+
+    /// <summary>Fills the window: a saved window's tabs (lazily: only the selected tab gets a WebView now), then the
+    /// startup URL, or the home page if nothing else.</summary>
+    public void Start(string? startupUrl, SessionWindow? restore)
+    {
+        var settings = AppServices.Settings.Current;
+        if (restore is { Tabs.Count: > 0 })
+        {
+            foreach (var t in restore.Tabs)
+            {
+                var tab = new BrowserTab(t.Url, t.Title) { IsPinned = t.Pinned };
+                if (t.History is { Count: > 0 }) tab.RestoreHistory(t.History, t.HistoryIndex);
+                AddTab(tab, background: true, Tabs.Count, create: false);
+            }
+            SelectedTab = Tabs[Math.Clamp(restore.Selected, 0, Tabs.Count - 1)];
+        }
+        if (startupUrl is not null) OpenTab(Omnibox.Resolve(startupUrl, settings.SearchTemplate) ?? settings.HomeUrl);
+        else if (Tabs.Count == 0) OpenTab(settings.HomeUrl);
+    }
+
+    private async Task SuspendIdleTabsAsync()
+    {
+        var minutes = AppServices.Settings.Current.SuspendTabsAfterMinutes;
+        if (minutes <= 0) return;
+        var cutoff = DateTime.UtcNow - TimeSpan.FromMinutes(minutes);
+        foreach (var t in Tabs.Where(t => !t.IsSelected && !t.IsSuspended && t.LastActive < cutoff).ToList())
+            await t.TrySuspendAsync();
+    }
+}

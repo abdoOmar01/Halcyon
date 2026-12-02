@@ -1,0 +1,1001 @@
+<Window x:Class="Halcyon.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Halcyon.App"
+        xmlns:c="clr-namespace:Halcyon.App.Controls"
+        xmlns:core="clr-namespace:Halcyon.Core;assembly=Halcyon.Core"
+        xmlns:svc="clr-namespace:Halcyon.App.Services"
+        x:Name="Self"
+        Title="{Binding SelectedTab.Title, StringFormat='{}{0} — Halcyon', FallbackValue=Halcyon}"
+        Width="1280" Height="820" MinWidth="520" MinHeight="360"
+        Background="Transparent"
+        FontFamily="Segoe UI" FontSize="12.5"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        Icon="pack://application:,,,/Assets/halcyon.ico"
+        WindowStartupLocation="CenterScreen">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="38" ResizeBorderThickness="6" GlassFrameThickness="-1"
+                      CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- The Halcyon logo wave: one sine period. Same path as the app icon and the new-tab logo. -->
+        <Geometry x:Key="LogoWave">M 4,11 C 5.3,9.46 6.55,8 8,8 C 9.45,8 10.7,9.46 12,11 C 13.3,12.54 14.55,14 16,14 C 17.45,14 18.7,12.54 20,11</Geometry>
+        <Geometry x:Key="IconBook">M 3,5 C 6,4 9,4.5 12,6.5 C 15,4.5 18,4 21,5 L 21,19 C 18,18 15,18.5 12,20 C 9,18.5 6,18 3,19 Z M 12,6.5 L 12,20</Geometry>
+        <c:BoolToVisibilityConverter x:Key="Vis"/>
+        <c:BoolToVisibilityConverter x:Key="NotVis" Invert="True"/>
+        <c:InitialConverter x:Key="Initial"/>
+        <c:BindingProxy x:Key="Vm" Data="{Binding}"/>
+        <c:LeftMarginConverter x:Key="AfterTabs" Extra="4" Top="6"/>
+
+        <!-- The Halcyon orb: opens the Tab Overview. Content (if any) shows as a small count badge. -->
+        <Style x:Key="HalcyonOrbButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="All tabs (Ctrl+Shift+A)"/>
+            <Setter Property="AutomationProperties.Name" Value="Tab overview"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="root" Background="Transparent">
+                           <Viewbox>
+                                <Grid Width="22" Height="22">
+                                    <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="0.8"/>
+                                    <!-- hover stays inside the orb, like the back/forward orbs (outside glow gets clipped square) -->
+                                    <Ellipse x:Name="innerGlow" Opacity="0" IsHitTestVisible="False">
+                                        <Ellipse.Fill><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Fill>
+                                        <Ellipse.OpacityMask>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#00000000" Offset="0.45"/>
+                                                <GradientStop Color="#70000000" Offset="0.8"/>
+                                                <GradientStop Color="#E6000000" Offset="1"/>
+                                            </RadialGradientBrush>
+                                        </Ellipse.OpacityMask>
+                                    </Ellipse>
+                                    <Ellipse x:Name="shine" Fill="#30FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+                                    <Ellipse x:Name="rim" StrokeThickness="1.1" Opacity="0" IsHitTestVisible="False">
+                                        <Ellipse.Stroke><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Stroke>
+                                    </Ellipse>
+                                    <Viewbox Margin="-1"><Canvas Width="24" Height="24"><Path Data="{StaticResource LogoWave}" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.95"/></Canvas></Viewbox>
+                                    <Ellipse Margin="3,1.5,3,11" Fill="{StaticResource GlossBrush}"/>
+                                </Grid>
+                            </Viewbox>
+                            <Border x:Name="badge" MinWidth="15" Height="15" CornerRadius="7.5" Padding="3,0" Margin="0,0,-5,-3"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="White"
+                                    Background="{StaticResource CaptionCloseBrush}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="9.5"
+                                                  TextElement.FontWeight="Bold" TextElement.Foreground="White"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Content" Value="{x:Null}">
+                                <Setter TargetName="badge" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="root" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Ctrl" Key="T" Command="{Binding NewTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="N" Command="{Binding NewWindowCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="N" Command="{Binding NewPrivateWindowCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="W" Command="{Binding CloseTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="F4" Command="{Binding CloseTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="T" Command="{Binding ReopenClosedTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="Tab" Command="{Binding NextTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="Tab" Command="{Binding PreviousTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="PageDown" Command="{Binding NextTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="PageUp" Command="{Binding PreviousTabCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="D" Command="{Binding ToggleBookmarkCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="H" Command="{Binding OpenPageCommand}" CommandParameter="history"/>
+        <KeyBinding Modifiers="Ctrl" Key="J" Command="{Binding OpenPageCommand}" CommandParameter="downloads"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="O" Command="{Binding OpenPageCommand}" CommandParameter="bookmarks"/>
+        <KeyBinding Modifiers="Alt" Key="Home" Command="{Binding HomeCommand}"/>
+        <KeyBinding Key="F5" Command="{Binding ReloadCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="R" Command="{Binding ReloadCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="F5" Command="{Binding HardReloadCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="R" Command="{Binding HardReloadCommand}"/>
+        <KeyBinding Key="F12" Command="{Binding DevToolsCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="F" Command="{Binding FindCommand}"/>
+        <KeyBinding Key="F3" Command="{Binding FindCommand}"/>
+        <KeyBinding Key="F9" Command="{Binding ToggleReaderCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="A" Command="{Binding ToggleTabOverviewCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="D1" Command="{Binding SelectTabNumberCommand}" CommandParameter="1"/>
+        <KeyBinding Modifiers="Ctrl" Key="D2" Command="{Binding SelectTabNumberCommand}" CommandParameter="2"/>
+        <KeyBinding Modifiers="Ctrl" Key="D3" Command="{Binding SelectTabNumberCommand}" CommandParameter="3"/>
+        <KeyBinding Modifiers="Ctrl" Key="D4" Command="{Binding SelectTabNumberCommand}" CommandParameter="4"/>
+        <KeyBinding Modifiers="Ctrl" Key="D5" Command="{Binding SelectTabNumberCommand}" CommandParameter="5"/>
+        <KeyBinding Modifiers="Ctrl" Key="D6" Command="{Binding SelectTabNumberCommand}" CommandParameter="6"/>
+        <KeyBinding Modifiers="Ctrl" Key="D7" Command="{Binding SelectTabNumberCommand}" CommandParameter="7"/>
+        <KeyBinding Modifiers="Ctrl" Key="D8" Command="{Binding SelectTabNumberCommand}" CommandParameter="8"/>
+        <KeyBinding Modifiers="Ctrl" Key="D9" Command="{Binding SelectTabNumberCommand}" CommandParameter="9"/>
+    </Window.InputBindings>
+
+    <Border x:Name="Frame" Background="{DynamicResource FrameBrush}">
+        <Grid x:Name="Root">
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TitleRow" Height="38"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ======================= Title bar: tabs + caption buttons ======================= -->
+            <Grid x:Name="TitleBar" Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Halcyon orb: opens the Tab Overview -->
+                <Button Style="{StaticResource HalcyonOrbButton}" Width="22" Height="22" Margin="10,6,6,0" VerticalAlignment="Center"
+                        Command="{Binding ToggleTabOverviewCommand}" WindowChrome.IsHitTestVisibleInChrome="True"/>
+
+                <!-- Tabs get the column minus room for the + button and a strip of draggable title bar -->
+                <ListBox x:Name="TabStrip" Grid.Column="1" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                         Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Bottom"
+                         HorizontalAlignment="Left" Margin="0,0,80,0" FocusVisualStyle="{x:Null}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         WindowChrome.IsHitTestVisibleInChrome="True"
+                         PreviewMouseDown="TabStrip_PreviewMouseDown">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter/>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
+                            <Setter Property="c:TabStripPanel.Pinned" Value="{Binding IsPinned}"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:TabStripPanel MaxTabWidth="220"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Background="Transparent" ToolTip="{Binding Title}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="New tab" InputGestureText="Ctrl+T"
+                                                  Command="{Binding Data.NewTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Header="Reload"
+                                                  Command="{Binding Data.ReloadCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReload}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Header="Duplicate"
+                                                  Command="{Binding Data.DuplicateTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconDuplicate}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Command="{Binding Data.TogglePinCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
+                                            <MenuItem.Style>
+                                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                    <Setter Property="Header" Value="Pin tab"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Header" Value="Unpin tab"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </MenuItem.Style>
+                                            <MenuItem.Icon><Path Data="{StaticResource IconPushpin}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        
+                                        <MenuItem Header="Mute / unmute site"
+                                                  Command="{Binding Data.ToggleMuteCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconSpeaker}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <Separator/>
+                                        <MenuItem Header="Close tab" InputGestureText="Ctrl+W"
+                                                  Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconClose}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Header="Close other tabs"
+                                                  Command="{Binding Data.CloseOtherTabsCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconCloseOthers}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Header="Reopen closed tab" InputGestureText="Ctrl+Shift+T"
+                                                  Command="{Binding Data.ReopenClosedTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReopen}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    </ContextMenu>
+                                </Grid.ContextMenu>
+
+                                <!-- favicon / spinner / globe -->
+                                <Grid x:Name="TabIcon" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconGlobe}" Style="{StaticResource IconPath}" StrokeThickness="1.4"
+                                          Visibility="{Binding ShowGlobe, Converter={StaticResource Vis}}"/>
+                                    <Image Source="{Binding Favicon}" RenderOptions.BitmapScalingMode="HighQuality"
+                                           Visibility="{Binding Favicon, Converter={StaticResource Vis}}"/>
+                                    <!-- Halcyon's own pages: a little glossy orb with the page's glyph (follows the theme) -->
+                                    <Grid x:Name="PageOrb" Visibility="{Binding InternalPage, Converter={StaticResource Vis}}">
+                                        <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="0.6"/>
+                                        <Path x:Name="PageGlyph" Stroke="White" StrokeThickness="1.3" Stretch="Uniform" Margin="3.6"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        <Viewbox x:Name="PageWave" Visibility="Collapsed" Margin="-0.7">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Data="{StaticResource LogoWave}" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Ellipse Margin="2.5,1,2.5,8.5" Fill="{StaticResource GlossBrush}" Opacity="0.85"/>
+                                    </Grid>
+                                    <Ellipse x:Name="Spinner" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.2"
+                                             StrokeDashArray="3.4 2.2" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5"
+                                             Fill="{DynamicResource TabActiveBrush}">
+                                        <Ellipse.RenderTransform><RotateTransform/></Ellipse.RenderTransform>
+                                    </Ellipse>
+                                </Grid>
+                                <TextBlock x:Name="TabTitle" Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                <Path x:Name="TabAudio" Grid.Column="2" Width="12" Height="12" Margin="4,0,2,0" Style="{StaticResource IconPath}" StrokeThickness="1.5"
+                                      Data="M 3,9 L 7,9 L 12,5 L 12,19 L 7,15 L 3,15 Z M 15.5,9 C 17,10.5 17,13.5 15.5,15 M 18,6.5 C 21,9.5 21,14.5 18,17.5"
+                                      Visibility="{Binding IsAudible, Converter={StaticResource Vis}}"/>
+                                <Button x:Name="TabClose" Grid.Column="3" Style="{StaticResource TabCloseButton}" Margin="2,0,4,0" ToolTip="Close tab" AutomationProperties.Name="Close tab"
+                                        Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                    <Setter TargetName="Spinner" Property="Visibility" Value="Visible"/>
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="Spin">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Spinner"
+                                                                 Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                 From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="Spin"/>
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSuspended}" Value="True">
+                                    <Setter Property="Opacity" Value="0.6"/>
+                                </DataTrigger>
+                                <!-- Pinned: just the icon, centred -->
+                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                    <Setter TargetName="TabTitle" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="TabAudio" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="TabClose" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="TabIcon" Property="Grid.ColumnSpan" Value="4"/>
+                                    <Setter TargetName="TabIcon" Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter TargetName="TabIcon" Property="Margin" Value="0"/>
+                                </DataTrigger>
+                                <!-- Glyph per Halcyon page -->
+                                <DataTrigger Binding="{Binding InternalPage}" Value="settings">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconGear}"/>
+                                    <Setter TargetName="PageGlyph" Property="Margin" Value="3"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="history">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconHistory}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="bookmarks">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconStar}"/>
+                                    <Setter TargetName="PageGlyph" Property="Fill" Value="White"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="downloads">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconDownload}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="reader">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconBook}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="passwords">
+                                    <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconKey}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding InternalPage}" Value="newtab">
+                                    <Setter TargetName="PageGlyph" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="PageWave" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Button Grid.Column="1" Style="{StaticResource GlassButton}" Width="28" Height="26" HorizontalAlignment="Left"
+                        Margin="{Binding ActualWidth, ElementName=TabStrip, Converter={StaticResource AfterTabs}}"
+                        Command="{Binding NewTabCommand}" ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource IconPath}" Width="13" Height="13" StrokeThickness="2"/>
+                </Button>
+
+                <!-- Caption buttons: one glossy capsule, red close -->
+                <c:CaptionButtons Grid.Column="2" VerticalAlignment="Top" Margin="0,0,8,0"/>
+            </Grid>
+
+            <!-- ======================= Toolbar ======================= -->
+            <Border x:Name="Toolbar" Grid.Row="1" Background="{DynamicResource ToolbarBrush}"
+                    BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="0,1,0,0" Panel.ZIndex="1">
+                <Grid x:Name="ToolbarGrid" Margin="6,5,8,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Compact layout: the Halcyon orb (Tab Overview) leads the bar, with a tab-count badge -->
+                    <Button Style="{StaticResource HalcyonOrbButton}" Width="30" Height="30" Margin="2,0,10,0" VerticalAlignment="Center"
+                            Command="{Binding ToggleTabOverviewCommand}" Content="{Binding Tabs.Count}"
+                            Visibility="{Binding IsCompactLayout, Converter={StaticResource Vis}}" WindowChrome.IsHitTestVisibleInChrome="True"/>
+
+                    <!-- Back / forward orbs -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource OrbButton}" Command="{Binding BackCommand}"
+                                IsEnabled="{Binding SelectedTab.CanGoBack, FallbackValue=False}" ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back">
+                            <Path Data="{StaticResource IconBack}" Style="{StaticResource OrbIcon}"/>
+                        </Button>
+                        <Button Style="{StaticResource OrbButton}" Command="{Binding ForwardCommand}" Width="28" Height="28" Margin="5,0,0,0"
+                                IsEnabled="{Binding SelectedTab.CanGoForward, FallbackValue=False}" ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward">
+                            <Path Data="{StaticResource IconForward}" Style="{StaticResource OrbIcon}" Width="12" Height="12"/>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button Style="{StaticResource GlassButton}" Command="{Binding ReloadOrStopCommand}" ToolTip="Reload (F5)" AutomationProperties.Name="Reload">
+                            <Grid>
+                                <Path Data="{StaticResource IconReload}" Style="{StaticResource IconPath}"
+                                      Visibility="{Binding SelectedTab.IsLoading, Converter={StaticResource NotVis}, FallbackValue=Visible}"/>
+                                <Path Data="{StaticResource IconStop}" Style="{StaticResource IconPath}" Width="13" Height="13"
+                                      Visibility="{Binding SelectedTab.IsLoading, Converter={StaticResource Vis}, FallbackValue=Collapsed}"/>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource GlassButton}" Command="{Binding HomeCommand}" ToolTip="Home (Alt+Home)" AutomationProperties.Name="Home">
+                            <Path Data="{StaticResource IconHome}" Style="{StaticResource IconPath}"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Omnibox -->
+                    <Border x:Name="OmniboxFrame" Grid.Column="4" Height="30" CornerRadius="15" BorderThickness="1" WindowChrome.IsHitTestVisibleInChrome="True"
+                            Background="{DynamicResource OmniboxBrush}" BorderBrush="{DynamicResource OmniboxBorderBrush}">
+                        <Grid>
+                            <Border CornerRadius="14,14,0,0" Height="12" VerticalAlignment="Top" Background="{StaticResource SoftGlossBrush}" Opacity="0.5" IsHitTestVisible="False"/>
+                            <Grid Margin="10,0,4,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <!-- Halcyon's own pages: just the search glyph -->
+                                    <Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" Width="13" Height="13"
+                                          Stroke="{DynamicResource SubtleTextBrush}"
+                                          Visibility="{Binding SelectedTab.IsInternal, Converter={StaticResource Vis}, FallbackValue=Visible}"/>
+                                    <!-- Websites: the padlock opens the site info flyout -->
+                                    <Button x:Name="SiteInfoButton" Style="{StaticResource GlassButton}" Width="24" Height="24" Margin="-4,0"
+                                            Click="SiteInfoButton_Click" AutomationProperties.Name="Site information"
+                                            Visibility="{Binding SelectedTab.IsInternal, Converter={StaticResource NotVis}, FallbackValue=Collapsed}">
+                                        <Button.ToolTip>
+                                            <TextBlock>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="Connection is not secure. Click for site info"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedTab.IsSecure}" Value="True">
+                                                                <Setter Property="Text" Value="Connection is secure. Click for site info"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button.ToolTip>
+                                        <Grid>
+                                            <Path Data="{StaticResource IconLock}" Style="{StaticResource IconPath}" Width="13" Height="13"
+                                                  Stroke="{DynamicResource AccentBrush}"
+                                                  Visibility="{Binding SelectedTab.IsSecure, Converter={StaticResource Vis}, FallbackValue=Collapsed}"/>
+                                            <Path Data="{StaticResource IconLockOpen}" Style="{StaticResource IconPath}" Width="13" Height="13"
+                                                  Stroke="{DynamicResource SubtleTextBrush}"
+                                                  Visibility="{Binding SelectedTab.IsSecure, Converter={StaticResource NotVis}, FallbackValue=Visible}"/>
+                                        </Grid>
+                                    </Button>
+                                </Grid>
+                                <TextBox x:Name="Omnibox" Grid.Column="1" AutomationProperties.Name="Address and search bar" Style="{StaticResource OmniboxText}" ContextMenu="{StaticResource TextBoxMenu}"
+                                         PreviewKeyDown="Omnibox_PreviewKeyDown" TextChanged="Omnibox_TextChanged"
+                                         GotKeyboardFocus="Omnibox_GotKeyboardFocus" LostKeyboardFocus="Omnibox_LostKeyboardFocus"
+                                         PreviewMouseLeftButtonDown="Omnibox_PreviewMouseLeftButtonDown"/>
+                                <TextBlock x:Name="OmniboxHint" Grid.Column="1" IsHitTestVisible="False" VerticalAlignment="Center" Margin="2,0,0,0"
+                                           Foreground="{DynamicResource SubtleTextBrush}" Text="Search or type a web address"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <!-- Passwords: shown on pages with a login form, lit up when a login is waiting to be saved -->
+                                    <Button x:Name="KeyButton" Width="26" Height="24" Margin="0,0,2,0" Click="KeyButton_Click"
+                                            Visibility="{Binding SelectedTab.ShowKeyButton, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
+                                            AutomationProperties.Name="Passwords for this site">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                                <Setter Property="ToolTip" Value="Passwords for this site"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedTab.HasPendingLogin}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                        <Setter Property="ToolTip" Value="Save the password you just used"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <Path Data="{StaticResource IconKey}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
+                                    </Button>
+                                    <Button Width="26" Height="24" Margin="0,0,2,0" Command="{Binding ToggleReaderCommand}"
+                                            Visibility="{Binding SelectedTab.ShowReaderButton, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
+                                            ToolTip="Reader view (F9)" AutomationProperties.Name="Reader view">
+                                        <!-- Highlight follows the tab's real state, so it can never get stuck "on" -->
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedTab.IsInReader}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <Path Data="{StaticResource IconBook}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
+                                    </Button>
+                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="24"
+                                        Command="{Binding ToggleBookmarkCommand}" ToolTip="Bookmark this page (Ctrl+D)" AutomationProperties.Name="Bookmark this page">
+                                    <Path x:Name="StarIcon" Data="{StaticResource IconStar}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
+                                </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Right-hand tools -->
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                        <!-- Private window badge -->
+                        <Border Visibility="{Binding IsPrivate, Mode=OneTime, Converter={StaticResource Vis}}" CornerRadius="11" Height="24" Padding="8,0,11,0" Margin="0,0,8,0"
+                                VerticalAlignment="Center" BorderThickness="1" BorderBrush="#90C27CFF" AutomationProperties.Name="Private window"
+                                ToolTip="Private window: pages aren't saved to history, and cookies and site data are forgotten when you close every private window.">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#55C27CFF" Offset="0"/>
+                                    <GradientStop Color="#228442D6" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconMask}" Style="{StaticResource IconPath}" Width="17" Height="17" Stroke="{DynamicResource AccentBrush}"/>
+                                <TextBlock Text="Private" Margin="5,0,0,1" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="ShieldButton" Style="{StaticResource GlassButton}" Width="40" AutomationProperties.Name="Ad blocking for this site" Command="{Binding ToggleSiteAdblockCommand}">
+                            <Button.ToolTip>
+                                <TextBlock>
+                                    <Run Text="{Binding SelectedTab.BlockedCount, Mode=OneWay, FallbackValue=0}"/><Run Text=" ads &amp; trackers blocked on this page. Click to turn blocking on/off for this site."/>
+                                </TextBlock>
+                            </Button.ToolTip>
+                            <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <Path x:Name="ShieldIcon" Data="{StaticResource IconShield}" Style="{StaticResource IconPath}"/>
+                                    <Path Data="M 8.5,12 L 11,14.5 L 15.5,9.5" Style="{StaticResource IconPath}" Width="8" Height="7" StrokeThickness="2"
+                                          Visibility="{Binding IsSiteAdblockOn, Converter={StaticResource Vis}}"/>
+                                </Grid>
+                                <TextBlock Text="{Binding SelectedTab.BlockedCount, FallbackValue=''}" FontSize="10" FontWeight="SemiBold" Margin="2,0,0,0"
+                                           VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
+                                           Visibility="{Binding IsSiteAdblockOn, Converter={StaticResource Vis}}"/>
+                            </StackPanel>
+                        </Button>
+                        <ToggleButton x:Name="DownloadsButton" Style="{StaticResource GlassButton}" ToolTip="Downloads (Ctrl+J)" AutomationProperties.Name="Downloads"
+                                      IsChecked="{Binding IsOpen, ElementName=DownloadsPopup}">
+                            <Path Data="{StaticResource IconDownload}" Style="{StaticResource IconPath}"/>
+                        </ToggleButton>
+                        <Button x:Name="MenuButton" Style="{StaticResource GlassButton}" ToolTip="Menu" AutomationProperties.Name="Menu" Click="MenuButton_Click">
+                            <Path Data="{StaticResource IconMenu}" Style="{StaticResource IconPath}"/>
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="MainMenu" Placement="Bottom">
+                                    <MenuItem Header="New tab" InputGestureText="Ctrl+T" Command="{Binding NewTabCommand}">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="New window" InputGestureText="Ctrl+N" Command="{Binding NewWindowCommand}">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconWindow}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="New private window" InputGestureText="Ctrl+Shift+N" Command="{Binding NewPrivateWindowCommand}">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconMask}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Reopen closed tab" InputGestureText="Ctrl+Shift+T" Command="{Binding ReopenClosedTabCommand}"><MenuItem.Icon><Path Data="{StaticResource IconReopen}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="History" InputGestureText="Ctrl+H" Command="{Binding OpenPageCommand}" CommandParameter="history">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconHistory}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Bookmarks" InputGestureText="Ctrl+Shift+O" Command="{Binding OpenPageCommand}" CommandParameter="bookmarks">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconBookmarks}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Downloads" InputGestureText="Ctrl+J" Command="{Binding OpenPageCommand}" CommandParameter="downloads">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconDownload}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Passwords" Command="{Binding OpenPageCommand}" CommandParameter="passwords">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconKey}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Zoom in" InputGestureText="Ctrl++" Command="{Binding ZoomCommand}" CommandParameter="0.1"><MenuItem.Icon><Path Data="{StaticResource IconZoomIn}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Zoom out" InputGestureText="Ctrl+−" Command="{Binding ZoomCommand}" CommandParameter="-0.1"><MenuItem.Icon><Path Data="{StaticResource IconZoomOut}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Reset zoom" InputGestureText="Ctrl+0" Command="{Binding ZoomCommand}" CommandParameter="0"><MenuItem.Icon><Path Data="{StaticResource IconZoomReset}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Find in page…" InputGestureText="Ctrl+F" Command="{Binding FindCommand}">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconSearch}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Print…" InputGestureText="Ctrl+P" Command="{Binding PrintCommand}"><MenuItem.Icon><Path Data="{StaticResource IconPrint}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Developer tools" InputGestureText="F12" Command="{Binding DevToolsCommand}"><MenuItem.Icon><Path Data="{StaticResource IconCode}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Settings" Command="{Binding OpenPageCommand}" CommandParameter="settings">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconGear}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Compact layout: window buttons end the bar, hanging from the top edge -->
+                    <c:CaptionButtons Grid.Column="6" Margin="10,-5,-8,0" VerticalAlignment="Top"
+                                      Visibility="{Binding IsCompactLayout, Converter={StaticResource Vis}}"/>
+                </Grid>
+            </Border>
+
+            <!-- Loading line: a glowing streak along the toolbar's bottom edge -->
+            <Canvas x:Name="ProgressCanvas" Grid.Row="1" Height="2" VerticalAlignment="Bottom" ClipToBounds="True" Panel.ZIndex="2"
+                    Visibility="{Binding SelectedTab.IsLoading, Converter={StaticResource Vis}, FallbackValue=Collapsed}">
+                <Rectangle x:Name="ProgressStreak" Width="220" Height="2">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#00FFFFFF" Offset="0"/>
+                            <GradientStop Color="{DynamicResource GlowColor}" Offset="0.5"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Canvas>
+
+            <!-- ======================= Bookmarks bar ======================= -->
+            <Border Grid.Row="2" Background="{DynamicResource ToolbarBrush}" BorderBrush="{DynamicResource ToolbarEdgeBrush}" BorderThickness="0,0,0,1"
+                    Visibility="{Binding ShowBookmarksBar, Converter={StaticResource Vis}}">
+                <Grid Margin="8,0,8,3">
+                    <TextBlock Text="Press Ctrl+D or ☆ to bookmark a page — it shows up here." Margin="4,4"
+                               Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic"
+                               Visibility="{Binding Bookmarks.Count, Converter={StaticResource NotVis}}"/>
+                    <ItemsControl ItemsSource="{Binding Bookmarks}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel Height="26" ClipToBounds="True"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type core:Bookmark}">
+                                <Button Style="{StaticResource GlassButton}" Width="Auto" Height="24" Padding="6,0,8,0" Margin="0,1,2,1" MaxWidth="180"
+                                        Command="{Binding Data.OpenBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"
+                                        ToolTip="{Binding Url}" MouseUp="Bookmark_MouseUp">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Open" Command="{Binding Data.OpenBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconGlobe}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Header="Open in new tab" Command="{Binding Data.OpenBookmarkInNewTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                            <Separator/>
+                                            <MenuItem Header="Remove bookmark" Command="{Binding Data.RemoveBookmarkCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconTrash}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="16" Height="16" Margin="0,0,5,0">
+                                            <Ellipse Fill="{DynamicResource OrbBrush}"/>
+                                            <Ellipse Margin="2,1,2,8" Fill="{StaticResource GlossBrush}"/>
+                                            <TextBlock Text="{Binding Url, Converter={StaticResource Initial}}" Foreground="White" FontSize="9" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextBrush}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
+
+            <!-- ======================= Find bar ======================= -->
+            <!-- Lives in the main window (not a popup over the page): WPF popups can't reliably take keyboard focus
+                 away from the WebView, so typing went to the page. As a strip here it focuses like the address bar. -->
+            <Border x:Name="FindBar" Grid.Row="3" Visibility="Collapsed" Background="{DynamicResource ToolbarBrush}"
+                    BorderBrush="{DynamicResource ToolbarEdgeBrush}" BorderThickness="0,0,0,1" Padding="8,4,10,5">
+                <Border HorizontalAlignment="Right" Width="380" Background="{DynamicResource PopupBrush}"
+                        BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8,4">
+                    <Grid>
+                        <Border CornerRadius="11,11,0,0" Height="16" VerticalAlignment="Top" Margin="-7,-5,-7,0"
+                                Background="{StaticResource SoftGlossBrush}" Opacity="0.6" IsHitTestVisible="False"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="FindBox" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}" Height="28" AutomationProperties.Name="Find in page"
+                                     TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown" PreviewMouseLeftButtonDown="FindBox_PreviewMouseLeftButtonDown"/>
+                            <TextBlock x:Name="FindCount" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="44"
+                                       TextAlignment="Right" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Previous (Shift+Enter)" AutomationProperties.Name="Previous" Click="FindPrev_Click">
+                                    <Path Data="M 6,15 L 12,9 L 18,15" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
+                                </Button>
+                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Next (Enter)" AutomationProperties.Name="Next" Click="FindNext_Click">
+                                    <Path Data="M 6,9 L 12,15 L 18,9" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
+                                </Button>
+                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Close (Esc)" AutomationProperties.Name="Close" Click="FindClose_Click">
+                                    <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Border>
+
+            <!-- ======================= Web content ======================= -->
+            <Grid x:Name="WebHost" Grid.Row="4" Background="{DynamicResource ToolbarBrush}" GotKeyboardFocus="WebHost_GotKeyboardFocus"/>
+
+            <!-- ======================= Tab Overview ======================= -->
+            <!-- Shown over the content row while every WebView is hidden (WPF can't draw over a WebView). -->
+            <c:TabOverview x:Name="Overview" Grid.Row="4"/>
+            <!-- The card that zooms between the overview and the page -->
+            <Canvas x:Name="ZoomLayer" Grid.Row="4" IsHitTestVisible="False" ClipToBounds="True"/>
+
+            <!-- ======================= Popups (own HWNDs, so they float above WebView2) ======================= -->
+
+            <Popup x:Name="SuggestPopup" PlacementTarget="{Binding ElementName=OmniboxFrame}" Placement="Bottom"
+                   AllowsTransparency="True" StaysOpen="True" VerticalOffset="2" Focusable="False">
+                <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="4" Margin="6,0,6,10" Width="{Binding ActualWidth, ElementName=OmniboxFrame}">
+                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                    <ListBox x:Name="SuggestList" ItemsSource="{Binding Suggestions}" Background="Transparent" BorderThickness="0"
+                             Focusable="False" PreviewMouseLeftButtonUp="SuggestList_Click"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" CornerRadius="6" Padding="8,5" Background="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                    <Setter TargetName="bd" Property="BorderThickness" Value="1"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:SuggestionItem}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="26"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Path x:Name="icon" Data="{StaticResource IconHistory}" Style="{StaticResource IconPath}" Width="14" Height="14" HorizontalAlignment="Left"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+                                    <TextBlock x:Name="detail" Grid.Column="2" Text="{Binding Detail, StringFormat=' — {0}'}" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Kind}" Value="search">
+                                        <Setter TargetName="icon" Property="Data" Value="{StaticResource IconSearch}"/>
+                                    </DataTrigger>
+                                    <!-- the search engine's own suggestions -->
+                                    <DataTrigger Binding="{Binding Kind}" Value="suggest">
+                                        <Setter TargetName="icon" Property="Data" Value="{StaticResource IconSearch}"/>
+                                        <Setter TargetName="detail" Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="url">
+                                        <Setter TargetName="icon" Property="Data" Value="{StaticResource IconGlobe}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="bookmark">
+                                        <Setter TargetName="icon" Property="Data" Value="{StaticResource IconStar}"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Popup>
+
+            <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}" Placement="Bottom"
+                   HorizontalOffset="-300" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
+                <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="10" Margin="8,2,8,12" Width="340">
+                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                    <StackPanel>
+                        <Grid Margin="2,0,0,8">
+                            <TextBlock Text="Downloads" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Hyperlink Click="ShowAllDownloads_Click" Foreground="{DynamicResource AccentBrush}">Show all</Hyperlink>
+                            </TextBlock>
+                        </Grid>
+                        <TextBlock Text="Nothing downloaded yet." Margin="2,4" Foreground="{DynamicResource SubtleTextBrush}"
+                                   Visibility="{Binding Downloads.Count, Converter={StaticResource NotVis}}"/>
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Downloads}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type svc:DownloadItem}">
+                                        <Border CornerRadius="8" Padding="8,6" Margin="0,0,0,4" Background="{DynamicResource TabInactiveBrush}"
+                                                BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextBrush}" ToolTip="{Binding FilePath}"/>
+                                                    <ProgressBar Height="6" Margin="0,4" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                                                 IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                                                 Foreground="{DynamicResource AccentBrush}" Background="#30FFFFFF" BorderThickness="0"
+                                                                 Visibility="{Binding IsActive, Converter={StaticResource Vis}}"/>
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Pause / resume" AutomationProperties.Name="Pause / resume"
+                                                            Command="{Binding PauseResumeCommand}" Visibility="{Binding IsActive, Converter={StaticResource Vis}}">
+                                                        <Path Data="M 8,5 L 8,19 M 16,5 L 16,19" Style="{StaticResource IconPath}" Width="11" Height="11" StrokeThickness="2.4"/>
+                                                    </Button>
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Cancel" AutomationProperties.Name="Cancel"
+                                                            Command="{Binding CancelCommand}" Visibility="{Binding IsActive, Converter={StaticResource Vis}}">
+                                                        <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
+                                                    </Button>
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Open" AutomationProperties.Name="Open"
+                                                            Command="{Binding OpenCommand}" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">
+                                                        <Path Data="M 14,4 L 20,4 L 20,10 M 20,4 L 11,13 M 18,14 L 18,20 L 4,20 L 4,6 L 10,6" Style="{StaticResource IconPath}" Width="12" Height="12"/>
+                                                    </Button>
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Show in folder" AutomationProperties.Name="Show in folder"
+                                                            Command="{Binding ShowInFolderCommand}">
+                                                        <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" Width="13" Height="13"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- ===== Site info: the padlock's flyout (DataContext = a SiteInfo, set when it opens) ===== -->
+            <Popup x:Name="SiteInfoPopup" PlacementTarget="{Binding ElementName=OmniboxFrame}" Placement="Bottom" HorizontalOffset="-8"
+                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="SiteInfoPopup_Opened">
+                <Border x:Name="SiteInfoPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="350"
+                        Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="Site information panel">
+                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                    <StackPanel>
+                        <!-- Header: a glossy orb with the lock, the site, and the verdict -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="36" Height="36" VerticalAlignment="Center">
+                                <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="1"/>
+                                <Path x:Name="SiteInfoGlyph" Stroke="White" StrokeThickness="2" Stretch="Uniform" Width="15" Height="15"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Data" Value="{StaticResource IconLockOpen}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="secure"><Setter Property="Data" Value="{StaticResource IconLock}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <Ellipse Margin="6,2,6,18" Fill="{StaticResource GlossBrush}" Opacity="0.9"/>
+                            </Grid>
+                            <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Host}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Host}"/>
+                                <TextBlock Text="{Binding Headline}" FontWeight="SemiBold" Margin="0,1,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#FFC4452B"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSecure}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,9,0,0" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}"/>
+
+                        <!-- Certificate -->
+                        <Border Margin="0,10,0,0" CornerRadius="8" Padding="10,7" Background="{DynamicResource TabInactiveBrush}"
+                                BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                                Visibility="{Binding HasCertificate, Converter={StaticResource Vis}}">
+                            <StackPanel>
+                                <TextBlock Text="Certificate" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="{Binding Certificate}" TextWrapping="Wrap" FontSize="11.5" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource SubtleTextBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Height="1" Margin="0,12,0,10" Background="{DynamicResource TabBorderBrush}" Opacity="0.7"/>
+
+                        <!-- Ad blocking for this site (the same switch as the shield) -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Block ads &amp; trackers" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock x:Name="SiteInfoBlocked" FontSize="11.5" Foreground="{DynamicResource SubtleTextBrush}"/>
+                            </StackPanel>
+                            <CheckBox x:Name="SiteInfoAdblock" Grid.Column="1" Style="{StaticResource GlassSwitch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Block ads and trackers on this site" Click="SiteInfoAdblock_Click"/>
+                        </Grid>
+
+                        <!-- Cookies -->
+                        <Grid Margin="0,10,0,0">
+                            <TextBlock Text="Cookies and site data" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="{Binding CookieText}" HorizontalAlignment="Right" Foreground="{DynamicResource SubtleTextBrush}"/>
+                        </Grid>
+
+                        <!-- Permissions this site has been given or refused -->
+                        <StackPanel Visibility="{Binding HasPermissions, Converter={StaticResource Vis}}">
+                            <TextBlock Text="Permissions" FontWeight="SemiBold" Margin="0,12,0,4" Foreground="{DynamicResource TextBrush}"/>
+                            <ItemsControl ItemsSource="{Binding Permissions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" Margin="8,0"
+                                                       Foreground="{DynamicResource SubtleTextBrush}"/>
+                                            <Button Grid.Column="2" Style="{StaticResource GlassButton}" Width="24" Height="24"
+                                                    ToolTip="Reset: the site asks again next time" AutomationProperties.Name="Reset permission"
+                                                    Command="{Binding DataContext.ResetPermissionCommand, ElementName=SiteInfoAdblock}" CommandParameter="{Binding}">
+                                                <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="10" Height="10"/>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <Button Style="{StaticResource AeroPushButton}" HorizontalAlignment="Left" Margin="0,14,0,2"
+                                Content="{Binding ClearText}" Command="{Binding ClearDataCommand}" IsEnabled="{Binding CanClear}"
+                                ToolTip="Signs you out of this site and removes what it stored on your PC"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- ===== Passwords: the key button's flyout (save a login, or fill one; filled in by MainWindow.Vault.cs) ===== -->
+            <Popup x:Name="VaultPopup" PlacementTarget="{Binding ElementName=KeyButton}" Placement="Bottom"
+                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="VaultPopup_Opened">
+                <Border x:Name="VaultPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="330"
+                        Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords panel">
+                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="36" Height="36" VerticalAlignment="Center">
+                                <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="1"/>
+                                <Path Data="{StaticResource IconKey}" Stroke="White" StrokeThickness="2" Stretch="Uniform" Width="16" Height="16"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                <Ellipse Margin="6,2,6,18" Fill="{StaticResource GlossBrush}" Opacity="0.9"/>
+                            </Grid>
+                            <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="VaultHeading" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock x:Name="VaultHost" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Save (or update) the login the page just sent -->
+                        <StackPanel x:Name="VaultOffer" Margin="0,10,0,0">
+                            <TextBlock Text="Username" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,0,0,4"/>
+                            <TextBox x:Name="VaultUser" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}"
+                                     AutomationProperties.Name="Username to save"/>
+                            <Grid Margin="0,8,0,4">
+                                <TextBlock Text="Password" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,0,0,0"/>
+                                <CheckBox x:Name="VaultShowPass" Style="{StaticResource AeroCheckBox}" Content="Show" HorizontalAlignment="Right"
+                                          Checked="VaultShowPass_Changed" Unchecked="VaultShowPass_Changed"/>
+                            </Grid>
+                            <TextBox x:Name="VaultPass" Style="{StaticResource AeroTextBox}" IsReadOnly="True" AutomationProperties.Name="Password to save"/>
+                            <TextBlock x:Name="VaultOfferNote" TextWrapping="Wrap" FontSize="12" Margin="2,8,0,0" Foreground="{DynamicResource SubtleTextBrush}"/>
+                            <Grid Margin="0,12,0,0">
+                                <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="8,5" Focusable="True" HorizontalAlignment="Left"
+                                        Click="VaultNever_Click" ToolTip="Don't offer to save passwords on this site">
+                                    <TextBlock Text="Never for this site" Foreground="{DynamicResource SubtleTextBrush}"/>
+                                </Button>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource AeroPushButton}" Content="Not now" Click="VaultNotNow_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="VaultSaveButton" Style="{StaticResource AeroPrimaryButton}" Content="Save" Click="VaultSave_Click"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Fill a saved login -->
+                        <StackPanel x:Name="VaultFill" Margin="0,10,0,0">
+                            <TextBlock x:Name="VaultFillNote" TextWrapping="Wrap" FontSize="12" Margin="2,0,0,6" Foreground="{DynamicResource SubtleTextBrush}"/>
+                            <ItemsControl x:Name="VaultList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Focusable="True" Padding="10,6" Margin="0,1"
+                                                Click="VaultFillItem_Click" AutomationProperties.Name="{Binding Name}" ToolTip="Fill in this login">
+                                            <Grid Width="278">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Data="{StaticResource IconKey}" Style="{StaticResource MenuIconPath}" Margin="0,0,9,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Grid.Column="2" Text="••••••••" Margin="10,0,0,0" Foreground="{DynamicResource SubtleTextBrush}"/>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="VaultUnlockButton" Style="{StaticResource AeroPrimaryButton}" Content="Unlock" Click="VaultUnlock_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="VaultGenerateButton" Style="{StaticResource AeroPushButton}" Content="Use a strong password" Click="VaultGenerate_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <Border Height="1" Margin="0,12,0,8" Background="{DynamicResource TabBorderBrush}" Opacity="0.7"/>
+                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Focusable="True" HorizontalAlignment="Left" Padding="8,5" Click="VaultManage_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconGear}" Style="{StaticResource MenuIconPath}" Margin="0,0,7,0"/>
+                                <TextBlock Text="Manage passwords" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- ===== Link-hover status: a small glass pill at the bottom of the page (placed in code) ===== -->
+            <Popup x:Name="StatusPopup" PlacementTarget="{Binding ElementName=WebHost}" Placement="Relative"
+                   AllowsTransparency="True" StaysOpen="True" Focusable="False" IsHitTestVisible="False">
+                <Border x:Name="StatusPill" CornerRadius="9" Padding="10,3,10,4" Margin="0" Opacity="0" IsHitTestVisible="False"
+                        Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1">
+                    <Grid>
+                        <Border CornerRadius="8,8,0,0" Height="9" VerticalAlignment="Top" Margin="-9,-2,-9,0"
+                                Background="{StaticResource SoftGlossBrush}" Opacity="0.5"/>
+                        <TextBlock x:Name="StatusLabel" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                </Border>
+            </Popup>
+        </Grid>
+    </Border>
+</Window>

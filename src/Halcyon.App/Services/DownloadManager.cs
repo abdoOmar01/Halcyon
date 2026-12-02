@@ -1,0 +1,183 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Web.WebView2.Core;
+using Halcyon.Core;
+
+namespace Halcyon.App.Services;
+
+internal sealed partial class DownloadItem : ObservableObject
+{
+    private CoreWebView2DownloadOperation? _op;
+
+    public long Id { get; init; }
+    public string Url { get; init; } = "";
+    [ObservableProperty] public partial string FilePath { get; set; } = "";
+    [ObservableProperty] public partial long Received { get; set; }
+    [ObservableProperty] public partial long Total { get; set; }
+    [ObservableProperty] public partial string State { get; set; } = "InProgress";
+    [ObservableProperty] public partial bool IsPaused { get; set; }
+
+    public string FileName => Path.GetFileName(FilePath);
+    public bool IsActive => State == "InProgress";
+    public bool IsDone => State == "Completed";
+    public double Percent => Total > 0 ? 100.0 * Received / Total : 0;
+    public bool IsIndeterminate => IsActive && Total <= 0;
+
+    public string Status => State switch
+    {
+        "InProgress" when IsPaused => $"Paused — {Size(Received)}{(Total > 0 ? " of " + Size(Total) : "")}",
+        "InProgress" => Total > 0 ? $"{Size(Received)} of {Size(Total)}" : Size(Received),
+        "Completed" => Size(Total > 0 ? Total : Received),
+        "Interrupted" => "Failed",
+        "Cancelled" => "Cancelled",
+        _ => File.Exists(FilePath) ? "Done" : "Removed",
+    };
+
+    partial void OnReceivedChanged(long value) => Refresh();
+    partial void OnTotalChanged(long value) => Refresh();
+    partial void OnIsPausedChanged(bool value) => Refresh();
+    partial void OnFilePathChanged(string value) => OnPropertyChanged(nameof(FileName));
+    partial void OnStateChanged(string value) { Refresh(); OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(IsDone)); }
+
+    private void Refresh()
+    {
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(IsIndeterminate));
+    }
+
+    internal void Attach(CoreWebView2DownloadOperation op) => _op = op;
+
+    public static string Size(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / 1048576.0:0.#} MB",
+        _ => $"{bytes / 1073741824.0:0.##} GB",
+    };
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (File.Exists(FilePath)) Process.Start(new ProcessStartInfo(FilePath) { UseShellExecute = true });
+    }
+
+    [RelayCommand]
+    private void ShowInFolder()
+    {
+        if (File.Exists(FilePath)) Process.Start("explorer.exe", $"/select,\"{FilePath}\"");
+        else if (Directory.Exists(Path.GetDirectoryName(FilePath))) Process.Start("explorer.exe", $"\"{Path.GetDirectoryName(FilePath)}\"");
+    }
+
+    [RelayCommand]
+    private void Cancel() => _op?.Cancel();
+
+    [RelayCommand]
+    private void PauseResume()
+    {
+        if (_op is null) return;
+        if (IsPaused) { if (_op.CanResume) { _op.Resume(); IsPaused = false; } }
+        else { _op.Pause(); IsPaused = true; }
+    }
+}
+
+/// <summary>Replaces Edge's download bubble with our own list, persisted to SQLite.</summary>
+internal sealed class DownloadManager
+{
+    private readonly HalcyonDatabase _db;
+    private readonly SettingsStore _settings;
+
+    public ObservableCollection<DownloadItem> Items { get; } = [];
+    /// <summary>Private-window downloads: listed while private windows are open, never written to the database.</summary>
+    private readonly HashSet<DownloadItem> _private = [];
+    private long _nextPrivateId = -1;
+
+    public DownloadManager(HalcyonDatabase db, SettingsStore settings)
+    {
+        _db = db;
+        _settings = settings;
+        foreach (var r in db.Downloads.All(50))
+        {
+            // Anything "in progress" from a previous run was interrupted.
+            var state = r.State == "InProgress" ? "Interrupted" : r.State;
+            Items.Add(new DownloadItem { Id = r.Id, Url = r.Url, FilePath = r.Path, Total = r.TotalBytes, Received = r.TotalBytes, State = state });
+        }
+    }
+
+    /// <summary>Takes over a tab's downloads. <paramref name="started"/> tells the tab's window, which opens its flyout.</summary>
+    public void Attach(CoreWebView2 core, bool isPrivate, Action<DownloadItem> started) =>
+        core.DownloadStarting += (_, e) => OnDownloadStarting(e, isPrivate, started);
+
+    /// <summary>The last private window closed: drop its downloads from the list (the files stay on disk).</summary>
+    public void ForgetPrivate()
+    {
+        foreach (var item in _private.Where(i => !i.IsActive).ToList()) { Items.Remove(item); _private.Remove(item); }
+    }
+
+    private void OnDownloadStarting(CoreWebView2DownloadStartingEventArgs e, bool isPrivate, Action<DownloadItem> started)
+    {
+        e.Handled = true; // hide Edge's own download UI
+        var op = e.DownloadOperation;
+
+        var folder = _settings.Current.DownloadDirectory;
+        Directory.CreateDirectory(folder);
+        var suggested = Path.GetFileName(e.ResultFilePath);
+        if (string.IsNullOrWhiteSpace(suggested)) suggested = "download";
+        e.ResultFilePath = UniquePath(Path.Combine(folder, suggested));
+
+        var total = (long)(op.TotalBytesToReceive ?? 0);
+        var id = isPrivate ? _nextPrivateId-- : _db.Downloads.Add(op.Uri, e.ResultFilePath, total);
+        var item = new DownloadItem { Id = id, Url = op.Uri, FilePath = e.ResultFilePath, Total = total };
+        if (isPrivate) _private.Add(item);
+        item.Attach(op);
+        Items.Insert(0, item);
+
+        op.BytesReceivedChanged += (_, _) =>
+        {
+            item.Received = op.BytesReceived;
+            if (op.TotalBytesToReceive is { } t) item.Total = (long)t;
+        };
+        op.StateChanged += (_, _) =>
+        {
+            item.State = op.State switch
+            {
+                CoreWebView2DownloadState.Completed => "Completed",
+                CoreWebView2DownloadState.Interrupted =>
+                    op.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled ? "Cancelled" : "Interrupted",
+                _ => "InProgress",
+            };
+            if (op.State == CoreWebView2DownloadState.Completed)
+            {
+                item.Total = op.BytesReceived;
+                SoundFx.Play(Sound.Chime);
+            }
+            item.FilePath = op.ResultFilePath;
+            if (item.State != "InProgress" && !isPrivate) _db.Downloads.Update(item.Id, item.State, item.Total);
+        };
+        started(item);
+    }
+
+    private static string UniquePath(string path)
+    {
+        if (!File.Exists(path)) return path;
+        var dir = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        for (var i = 1; ; i++)
+        {
+            var candidate = Path.Combine(dir, $"{name} ({i}){ext}");
+            if (!File.Exists(candidate)) return candidate;
+        }
+    }
+
+    public void ClearFinished()
+    {
+        _db.Downloads.ClearFinished();
+        foreach (var item in Items.Where(i => !i.IsActive).ToList()) Items.Remove(item);
+    }
+
+    public int ActiveCount => Items.Count(i => i.IsActive);
+}

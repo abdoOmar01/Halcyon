@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookmarks</title>
+<link rel="stylesheet" href="aero.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div class="orb" id="icon"></div>
+    <h1>Bookmarks</h1>
+  </div>
+  <input class="pill-input" id="q" placeholder="Filter bookmarks" aria-label="Filter bookmarks" autofocus>
+  <div class="glass" style="margin-top:16px">
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty" hidden>No bookmarks yet. Press <b>Ctrl+D</b> or the ☆ in the address bar to add one.</div>
+  </div>
+</main>
+<script src="halcyon.js"></script>
+<script>
+  document.getElementById('icon').innerHTML = halcyon.icons.star;
+  let all = [];
+  const list = document.getElementById('list');
+
+  function render() {
+    const f = document.getElementById('q').value.trim().toLowerCase();
+    const items = all.filter((b) => !f || b.title.toLowerCase().includes(f) || b.url.toLowerCase().includes(f));
+    list.innerHTML = items.map((b) => `
+      <li class="row" data-id="${b.id}">
+        <div class="orb" style="--h:${halcyon.hue(b.url)}">${halcyon.esc(halcyon.initial(b.title, b.url))}</div>
+        <div class="main"><a class="title" href="${halcyon.esc(b.url)}">${halcyon.esc(b.title || b.url)}</a>
+          <span class="sub">${halcyon.esc(b.url)}</span></div>
+        <div class="actions">
+          <button class="btn icon-btn" data-act="rename" title="Rename">${halcyon.icons.edit}</button>
+          <button class="btn icon-btn" data-act="remove" title="Remove">${halcyon.icons.trash}</button>
+        </div>
+      </li>`).join('');
+    document.getElementById('empty').hidden = items.length > 0;
+  }
+
+  async function load() { all = await halcyon.call('bookmarks.list'); render(); }
+
+  document.getElementById('q').addEventListener('input', render);
+  list.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const id = Number(btn.closest('.row').dataset.id);
+    const b = all.find((x) => x.id === id);
+    if (btn.dataset.act === 'remove') await halcyon.call('bookmarks.remove', { id });
+    else {
+      const title = prompt('Bookmark name', b.title);
+      if (title === null) return;
+      await halcyon.call('bookmarks.rename', { id, title: title.trim() || b.url });
+    }
+    load();
+  });
+  load();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Halcyon.App/Halcyon.App.csproj" />
+    <Project Path="src/Halcyon.Core/Halcyon.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Halcyon.Core.Tests/Halcyon.Core.Tests.csproj" />
+  </Folder>
+</Solution>

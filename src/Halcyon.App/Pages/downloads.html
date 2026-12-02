@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads</title>
+<link rel="stylesheet" href="aero.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div class="orb" id="icon"></div>
+    <h1>Downloads</h1>
+    <span class="spacer"></span>
+    <button class="btn" id="clear">Clear list</button>
+  </div>
+  <div class="glass">
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty" hidden>Nothing downloaded yet.</div>
+  </div>
+</main>
+<script src="halcyon.js"></script>
+<script>
+  document.getElementById('icon').innerHTML = halcyon.icons.down;
+  const list = document.getElementById('list');
+
+  async function load() {
+    const items = await halcyon.call('downloads.list');
+    list.innerHTML = items.map((d) => {
+      const active = d.state === 'InProgress';
+      const done = d.state === 'Completed' && d.exists;
+      return `<li class="row" data-id="${d.id}">
+        <div class="orb">${halcyon.icons.down}</div>
+        <div class="main">
+          ${done ? `<a class="title" href="#" data-act="open">${halcyon.esc(d.fileName)}</a>` : `<span class="title"${d.exists ? '' : ' style="text-decoration:line-through;opacity:.7"'}>${halcyon.esc(d.fileName)}</span>`}
+          <span class="sub">${halcyon.esc(halcyon.host(d.url))} — ${halcyon.esc(d.status)}</span>
+          ${active ? `<div class="progress"><b style="width:${d.percent.toFixed(1)}%"></b></div>` : ''}
+        </div>
+        <div class="actions" style="opacity:1">
+          ${active ? `<button class="btn icon-btn" data-act="cancel" title="Cancel">${halcyon.icons.x}</button>` : ''}
+          ${d.exists ? `<button class="btn icon-btn" data-act="show" title="Show in folder">${halcyon.icons.folder}</button>` : ''}
+        </div>
+      </li>`;
+    }).join('');
+    document.getElementById('empty').hidden = items.length > 0;
+    if (items.some((d) => d.state === 'InProgress')) setTimeout(load, 700);
+  }
+
+  list.addEventListener('click', async (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    e.preventDefault();
+    await halcyon.call('downloads.' + el.dataset.act, { id: Number(el.closest('.row').dataset.id) });
+    load();
+  });
+  document.getElementById('clear').addEventListener('click', async () => { await halcyon.call('downloads.clear'); load(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  load();
+</script>
+</body>
+</html>

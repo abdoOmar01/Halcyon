@@ -1,0 +1,644 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============ Icons (24x24 grid, stroked) ============ -->
+    <Geometry x:Key="IconBack">M 4,12 L 12,4 L 12,9 L 20,9 L 20,15 L 12,15 L 12,20 Z</Geometry>
+    <Geometry x:Key="IconForward">M 20,12 L 12,4 L 12,9 L 4,9 L 4,15 L 12,15 L 12,20 Z</Geometry>
+    <Geometry x:Key="IconReload">M 18.5,8 A 7.5,7.5 0 1 0 19.5,14 M 19,3 L 19,8.5 L 13.5,8.5</Geometry>
+    <Geometry x:Key="IconStop">M 6,6 L 18,18 M 18,6 L 6,18</Geometry>
+    <Geometry x:Key="IconHome">M 3,11 L 12,3 L 21,11 M 5.5,9 L 5.5,20 L 10,20 L 10,14 L 14,14 L 14,20 L 18.5,20 L 18.5,9</Geometry>
+    <Geometry x:Key="IconStar">M 12,2.5 L 14.9,8.6 L 21.5,9.3 L 16.5,13.8 L 17.9,20.4 L 12,17 L 6.1,20.4 L 7.5,13.8 L 2.5,9.3 L 9.1,8.6 Z</Geometry>
+    <Geometry x:Key="IconMask">M 3,10 C 3,8 5,7 7.5,7 C 9.3,7 10.5,7.8 12,7.8 C 13.5,7.8 14.7,7 16.5,7 C 19,7 21,8 21,10 C 21,12.8 19.4,15 17,15 C 15.2,15 14.4,13.6 12,13.6 C 9.6,13.6 8.8,15 7,15 C 4.6,15 3,12.8 3,10 Z M 8,9.3 A 1.3,1.3 0 1 1 7.99,9.3 Z M 16,9.3 A 1.3,1.3 0 1 1 15.99,9.3 Z</Geometry>
+    <Geometry x:Key="IconPushpin">M 9,3.5 L 15,3.5 M 10,3.5 L 10,9.5 L 7,12.5 L 17,12.5 L 14,9.5 L 14,3.5 M 12,12.5 L 12,20.5</Geometry>
+    <Geometry x:Key="IconWindow">M 4,6 L 20,6 L 20,19 L 4,19 Z M 4,9.5 L 20,9.5</Geometry>
+    <!-- Menu glyphs (24-unit grid, line style like the rest) -->
+    <Geometry x:Key="IconReopen">M 8.5,5.5 L 4,10 L 8.5,14.5 M 4,10 L 14.5,10 A 5.5,5.5 0 0 1 14.5,21 L 10,21</Geometry>
+    <Geometry x:Key="IconZoomIn">M 10.5,4 A 6.5,6.5 0 1 1 10.49,4 Z M 15.2,15.2 L 20,20 M 7.6,10.5 L 13.4,10.5 M 10.5,7.6 L 10.5,13.4</Geometry>
+    <Geometry x:Key="IconZoomOut">M 10.5,4 A 6.5,6.5 0 1 1 10.49,4 Z M 15.2,15.2 L 20,20 M 7.6,10.5 L 13.4,10.5</Geometry>
+    <Geometry x:Key="IconZoomReset">M 10.5,4 A 6.5,6.5 0 1 1 10.49,4 Z M 15.2,15.2 L 20,20 M 7.8,9.2 L 13.2,9.2 M 7.8,11.8 L 13.2,11.8</Geometry>
+    <Geometry x:Key="IconPrint">M 7,9 L 7,4 L 17,4 L 17,9 M 6,17 L 4,17 L 4,9 L 20,9 L 20,17 L 18,17 M 7,14 L 17,14 L 17,20 L 7,20 Z</Geometry>
+    <Geometry x:Key="IconCode">M 8.5,7 L 3.5,12 L 8.5,17 M 15.5,7 L 20.5,12 L 15.5,17 M 13.5,5 L 10.5,19</Geometry>
+    <Geometry x:Key="IconDuplicate">M 8,10 L 8,8 L 12.5,8 L 14,10 L 20,10 L 20,20 L 8,20 Z M 4,16.5 L 4,4 L 8.5,4 L 10,6 L 16,6</Geometry>
+    <Geometry x:Key="IconSpeaker">M 3,9 L 7,9 L 12,5 L 12,19 L 7,15 L 3,15 Z M 15.5,9 C 17,10.5 17,13.5 15.5,15 M 18,6.5 C 21,9.5 21,14.5 18,17.5</Geometry>
+    <Geometry x:Key="IconCloseOthers">M 4,7.5 L 4,20 L 16.5,20 M 8,4 L 20,4 L 20,16 L 8,16 Z M 11.5,7.5 L 16.5,12.5 M 16.5,7.5 L 11.5,12.5</Geometry>
+    <Geometry x:Key="IconTrash">M 4,6.5 L 20,6.5 M 9.5,6.5 L 9.5,4 L 14.5,4 L 14.5,6.5 M 6.5,6.5 L 7.5,20 L 16.5,20 L 17.5,6.5 M 10.5,10 L 10.5,16.5 M 13.5,10 L 13.5,16.5</Geometry>
+    <Geometry x:Key="IconOpenExternal">M 14,4 L 20,4 L 20,10 M 20,4 L 11,13 M 18,14 L 18,20 L 4,20 L 4,6 L 10,6</Geometry>
+    <Geometry x:Key="IconCut">M 6.5,15 A 2.5,2.5 0 1 1 6.49,15 Z M 17.5,15 A 2.5,2.5 0 1 1 17.49,15 Z M 8.3,15.7 L 18,4 M 15.7,15.7 L 6,4</Geometry>
+    <Geometry x:Key="IconCopy">M 9,9 L 20,9 L 20,20 L 9,20 Z M 15,9 L 15,4 L 4,4 L 4,15 L 9,15</Geometry>
+    <Geometry x:Key="IconPaste">M 8,5 L 6,5 L 6,21 L 18,21 L 18,5 L 16,5 M 9,3.5 L 15,3.5 L 15,6.5 L 9,6.5 Z</Geometry>
+    <Geometry x:Key="IconSelectAll">M 4,7 L 4,4 L 7,4 M 10.5,4 L 13.5,4 M 17,4 L 20,4 L 20,7 M 20,10.5 L 20,13.5 M 20,17 L 20,20 L 17,20 M 13.5,20 L 10.5,20 M 7,20 L 4,20 L 4,17 M 4,13.5 L 4,10.5 M 8,12 L 11,15 L 16,9</Geometry>
+    <Geometry x:Key="IconLink">M 10,14 L 14,10 M 11,7.5 L 13,5.5 A 3.9,3.9 0 0 1 18.5,11 L 16.5,13 M 13,16.5 L 11,18.5 A 3.9,3.9 0 0 1 5.5,13 L 7.5,11</Geometry>
+    <Geometry x:Key="IconImage">M 4,5 L 20,5 L 20,19 L 4,19 Z M 4,16 L 9,11 L 13,15 L 15.5,12.5 L 20,17 M 15.5,7.5 A 1.5,1.5 0 1 1 15.49,7.5 Z</Geometry>
+    <Geometry x:Key="IconSave">M 4,4 L 16,4 L 20,8 L 20,20 L 4,20 Z M 8,4 L 8,9 L 15,9 L 15,4 M 7,20 L 7,14 L 17,14 L 17,20</Geometry>
+    <Geometry x:Key="IconEmoji">M 12,3.5 A 8.5,8.5 0 1 1 11.99,3.5 Z M 8.5,14.5 C 10,16.5 14,16.5 15.5,14.5 M 9,9.5 L 9,10.5 M 15,9.5 L 15,10.5</Geometry>
+    <Geometry x:Key="IconShare">M 12,15 L 12,4 M 8,7.5 L 12,3.5 L 16,7.5 M 8,11 L 5,11 L 5,20 L 19,20 L 19,11 L 16,11</Geometry>
+    <Geometry x:Key="IconPlus">M 12,5 L 12,19 M 5,12 L 19,12</Geometry>
+    <Geometry x:Key="IconClose">M 7,7 L 17,17 M 17,7 L 7,17</Geometry>
+    <Geometry x:Key="IconMenu">M 4,7 L 20,7 M 4,12 L 20,12 M 4,17 L 20,17</Geometry>
+    <Geometry x:Key="IconDownload">M 12,4 L 12,15 M 7,10.5 L 12,15.5 L 17,10.5 M 5,20 L 19,20</Geometry>
+    <Geometry x:Key="IconShield">M 12,3 L 19.5,6 L 19.5,11.5 C 19.5,16 16.3,19.4 12,21 C 7.7,19.4 4.5,16 4.5,11.5 L 4.5,6 Z</Geometry>
+    <Geometry x:Key="IconGlobe">M 12,3 A 9,9 0 1 1 11.99,3 Z M 3,12 L 21,12 M 12,3 C 8,7 8,17 12,21 M 12,3 C 16,7 16,17 12,21</Geometry>
+    <Geometry x:Key="IconLock">M 7,11 L 17,11 L 17,20 L 7,20 Z M 9,11 L 9,8 A 3,3 0 0 1 15,8 L 15,11</Geometry>
+    <Geometry x:Key="IconLockOpen">M 7,11 L 17,11 L 17,20 L 7,20 Z M 9,11 L 9,6.5 A 3,3 0 0 1 15,6.5 L 15,7.5</Geometry>
+    <Geometry x:Key="IconSearch">M 10.5,4 A 6.5,6.5 0 1 1 10.49,4 Z M 15.2,15.2 L 20,20</Geometry>
+    <Geometry x:Key="IconHistory">M 12,3 A 9,9 0 1 1 11.99,3 Z M 12,7 L 12,12 L 15.5,14</Geometry>
+    <Geometry x:Key="IconGear">M 12,8.5 A 3.5,3.5 0 1 1 11.99,8.5 Z M 12,2.5 L 12,5 M 12,19 L 12,21.5 M 2.5,12 L 5,12 M 19,12 L 21.5,12 M 5.3,5.3 L 7.1,7.1 M 16.9,16.9 L 18.7,18.7 M 5.3,18.7 L 7.1,16.9 M 16.9,7.1 L 18.7,5.3</Geometry>
+    <Geometry x:Key="IconBookmarks">M 6,3 L 18,3 L 18,21 L 12,16.5 L 6,21 Z</Geometry>
+    <Geometry x:Key="IconInfo">M 12,3 A 9,9 0 1 1 11.99,3 Z M 12,11 L 12,17 M 12,7.5 L 12,7.6</Geometry>
+    <Geometry x:Key="IconQuestion">M 12,3 A 9,9 0 1 1 11.99,3 Z M 9.3,9.5 A 2.8,2.8 0 1 1 13.5,11.9 C 12.4,12.6 12,13.2 12,14.5 M 12,17.4 L 12,17.5</Geometry>
+    <Geometry x:Key="IconCamera">M 3,8 L 15,8 L 15,17 L 3,17 Z M 15,11 L 21,8 L 21,17 L 15,14</Geometry>
+    <Geometry x:Key="IconMic">M 9,4 A 3,3 0 0 1 15,4 L 15,11 A 3,3 0 0 1 9,11 Z M 6,10.5 A 6,6 0 0 0 18,10.5 M 12,16.5 L 12,20 M 9,20 L 15,20</Geometry>
+    <Geometry x:Key="IconPin">M 12,21 C 12,21 5,14.5 5,9.5 A 7,7 0 0 1 19,9.5 C 19,14.5 12,21 12,21 Z M 12,7 A 2.5,2.5 0 1 1 11.99,7 Z</Geometry>
+    <Geometry x:Key="IconBell">M 6,16 L 6,10.5 A 6,6 0 0 1 18,10.5 L 18,16 L 20,18 L 4,18 Z M 10,20.5 A 2.2,2.2 0 0 0 14,20.5</Geometry>
+    <Geometry x:Key="IconKey">M 8,10 A 4,4 0 1 1 7.99,10 Z M 11.5,12.5 L 20,12.5 M 17,12.5 L 17,15.5 M 20,12.5 L 20,15</Geometry>
+    <Geometry x:Key="IconDoor">M 6,3 L 18,3 L 18,21 L 6,21 Z M 14,12 L 14.1,12 M 21,12 L 24,12</Geometry>
+    <Geometry x:Key="IconFolder">M 3,6 L 9,6 L 11,8 L 21,8 L 21,19 L 3,19 Z</Geometry>
+    <Geometry x:Key="CapMin">M 0,5 L 10,5</Geometry>
+    <Geometry x:Key="CapMax">M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z</Geometry>
+    <Geometry x:Key="CapRestore">M 0.5,2.5 L 7.5,2.5 L 7.5,9.5 L 0.5,9.5 Z M 2.5,2.5 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 7.5,7.5</Geometry>
+    <Geometry x:Key="CapClose">M 0,0 L 10,10 M 10,0 L 0,10</Geometry>
+
+    <!-- Shared gloss: bright band fading out over the top half -->
+    <LinearGradientBrush x:Key="GlossBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#E6FFFFFF" Offset="0"/>
+        <GradientStop Color="#66FFFFFF" Offset="0.48"/>
+        <GradientStop Color="#00FFFFFF" Offset="0.5"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SoftGlossBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#A0FFFFFF" Offset="0"/>
+        <GradientStop Color="#30FFFFFF" Offset="0.5"/>
+        <GradientStop Color="#00FFFFFF" Offset="0.51"/>
+    </LinearGradientBrush>
+
+    <Style x:Key="IconPath" TargetType="Path">
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Stroke" Value="{DynamicResource IconBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.8"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="SnapsToDevicePixels" Value="False"/>
+    </Style>
+
+    <!-- Icons in menus: a little smaller and finer than toolbar icons -->
+    <Style x:Key="MenuIconPath" TargetType="Path" BasedOn="{StaticResource IconPath}">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="StrokeThickness" Value="1.6"/>
+    </Style>
+
+    <!-- Right-click menu for Halcyon's own text boxes (address bar, find bar), with icons like every other menu -->
+    <ContextMenu x:Key="TextBoxMenu" x:Shared="False">
+        <MenuItem Command="ApplicationCommands.Cut"><MenuItem.Icon><Path Data="{StaticResource IconCut}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+        <MenuItem Command="ApplicationCommands.Copy"><MenuItem.Icon><Path Data="{StaticResource IconCopy}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+        <MenuItem Command="ApplicationCommands.Paste"><MenuItem.Icon><Path Data="{StaticResource IconPaste}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+        <Separator/>
+        <MenuItem Command="ApplicationCommands.SelectAll"><MenuItem.Icon><Path Data="{StaticResource IconSelectAll}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+    </ContextMenu>
+    <Style TargetType="ToolTip">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="6">
+                        <Border.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.25"/></Border.Effect>
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <RadialGradientBrush x:Key="OrbDisabledBrush" GradientOrigin="0.5,0.85" Center="0.5,0.7" RadiusX="0.75" RadiusY="0.75">
+        <GradientStop Color="#FFE3E8EE" Offset="0"/>
+        <GradientStop Color="#FFA3AFBC" Offset="0.55"/>
+        <GradientStop Color="#FF7A8796" Offset="1"/>
+    </RadialGradientBrush>
+
+    <!-- ============ Orb: big round glossy back/forward buttons ============ -->
+    <Style x:Key="OrbButton" TargetType="Button">
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <!-- Hover lives INSIDE the orb (glowing rim + inner glow + sheen). Anything drawn outside the
+                             button gets clipped to its square layout slot, which showed as a square glow. -->
+                        <Ellipse x:Name="body" Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="1"/>
+                        <Ellipse x:Name="innerGlow" Opacity="0" IsHitTestVisible="False">
+                            <Ellipse.Fill><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Fill>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#00000000" Offset="0.45"/>
+                                    <GradientStop Color="#70000000" Offset="0.8"/>
+                                    <GradientStop Color="#E6000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
+                        </Ellipse>
+                        <Ellipse Margin="1.5" Stroke="#60FFFFFF" StrokeThickness="1"/>
+                        <Ellipse x:Name="shine" Fill="#30FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+                        <Ellipse x:Name="rim" StrokeThickness="1.6" Opacity="0" IsHitTestVisible="False">
+                            <Ellipse.Stroke><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Stroke>
+                        </Ellipse>
+                        <Ellipse Margin="4,2,4,15" Fill="{StaticResource GlossBrush}" Opacity="0.95"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse x:Name="press" Fill="#33001030" Visibility="Collapsed"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="press" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <!-- Disabled = grey glass, so it doesn't look clickable (a faded blue orb still did) -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="body" Property="Fill" Value="{StaticResource OrbDisabledBrush}"/>
+                            <Setter TargetName="body" Property="Stroke" Value="#FF6E7B8A"/>
+                            <Setter TargetName="root" Property="Opacity" Value="0.6"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="OrbIcon" TargetType="Path">
+        <Setter Property="Fill" Value="White"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Width" Value="15"/>
+        <Setter Property="Height" Value="15"/>
+        <Setter Property="Effect">
+            <Setter.Value><DropShadowEffect BlurRadius="3" ShadowDepth="1" Opacity="0.45" Color="#001A40"/></Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Glass on/off switch (a CheckBox): a glossy pill with a sliding orb knob ============ -->
+    <Style x:Key="GlassSwitch" TargetType="CheckBox">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid x:Name="root" Width="36" Height="20" Background="Transparent">
+                        <Border x:Name="track" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}" Background="#40FFFFFF"/>
+                        <Border x:Name="fill" CornerRadius="10" Background="{DynamicResource AccentBrush}" Opacity="0"/>
+                        <Border CornerRadius="9,9,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{StaticResource SoftGlossBrush}" Opacity="0.6"/>
+                        <Grid x:Name="knob" Width="16" Height="16" Margin="2,0" HorizontalAlignment="Left">
+                            <Ellipse Fill="White" Stroke="{DynamicResource TabBorderBrush}" StrokeThickness="0.8">
+                                <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/></Ellipse.Effect>
+                            </Ellipse>
+                            <Ellipse Margin="3,1.5,3,8" Fill="{StaticResource GlossBrush}" Opacity="0.8"/>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="fill" Property="Opacity" Value="1"/>
+                            <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Glass toolbar button: invisible until hovered ============ -->
+    <Style x:Key="GlassButton" TargetType="ButtonBase">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonBase">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Border x:Name="face" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}"/>
+                        <Border x:Name="gloss" CornerRadius="5,5,0,0" Margin="1,1,1,0" Height="13" VerticalAlignment="Top"
+                                Background="{StaticResource SoftGlossBrush}" Opacity="0"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource TabHoverBrush}"/>
+                            <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource TabBorderBrush}"/>
+                            <Setter TargetName="gloss" Property="Opacity" Value="1"/>
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                            <Setter TargetName="gloss" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                        <Trigger Property="ToggleButton.IsChecked" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                            <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource TabBorderBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Caption buttons (min / max / close) ============ -->
+    <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border x:Name="face" Background="{TemplateBinding Background}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border Background="{StaticResource GlossBrush}" Opacity="0.75" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="12" ShadowDepth="0"/></Setter.Value>
+                            </Setter>
+                            <Setter TargetName="face" Property="Opacity" Value="0.8"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="root" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <LinearGradientBrush x:Key="CaptionCloseBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFE89A8C" Offset="0"/>
+        <GradientStop Color="#FFC7372A" Offset="0.55"/>
+        <GradientStop Color="#FFDE6F4A" Offset="1"/>
+    </LinearGradientBrush>
+    <Style x:Key="CaptionGlyph" TargetType="Path">
+        <Setter Property="Stroke" Value="White"/>
+        <Setter Property="StrokeThickness" Value="1.6"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+        <Setter Property="Stretch" Value="None"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="Effect">
+            <Setter.Value><DropShadowEffect BlurRadius="2" ShadowDepth="0.5" Opacity="0.7" Color="#002040"/></Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Tabs ============ -->
+    <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid x:Name="root" Margin="0,4,0,0">
+                        <Border x:Name="face" CornerRadius="8,8,0,0" BorderThickness="1,1,1,0"
+                                BorderBrush="{DynamicResource TabBorderBrush}" Background="{DynamicResource TabInactiveBrush}"/>
+                        <Border x:Name="gloss" CornerRadius="7,7,0,0" Margin="1,1,1,0" Height="13" VerticalAlignment="Top"
+                                Background="{StaticResource SoftGlossBrush}" Opacity="0.7"/>
+                        <ContentPresenter Margin="9,0,4,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource TabHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource TabActiveBrush}"/>
+                            <Setter TargetName="gloss" Property="Opacity" Value="0.25"/>
+                            <Setter TargetName="root" Property="Margin" Value="0,2,0,-1"/>
+                            <Setter Property="Panel.ZIndex" Value="10"/>
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.55"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TabCloseButton" TargetType="Button">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Ellipse x:Name="bg" Fill="Transparent"/>
+                        <!-- 10px glyph in an 18px circle: 4px each side, so it centres on whole pixels -->
+                        <Path x:Name="glyph" Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="10" Height="10" StrokeThickness="1.6"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bg" Property="Fill" Value="{StaticResource CaptionCloseBrush}"/>
+                            <Setter TargetName="glyph" Property="Stroke" Value="White"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Omnibox ============ -->
+    <Style x:Key="OmniboxText" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Menus ============ -->
+    <Style TargetType="ContextMenu">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="4" Margin="8">
+                        <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3"/></Border.Effect>
+                        <Grid>
+                            <Border CornerRadius="7,7,0,0" Height="18" VerticalAlignment="Top" Margin="-3,-3,-3,0"
+                                    Background="{StaticResource SoftGlossBrush}" Opacity="0.55" IsHitTestVisible="False"/>
+                            <StackPanel IsItemsHost="True"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Menu items: icon/check column, header, shortcut; submenu headers get an arrow and a glass flyout -->
+    <ControlTemplate x:Key="MenuItemTemplate" TargetType="MenuItem">
+        <Border x:Name="bd" CornerRadius="5" Padding="8,6" MinWidth="200" Background="Transparent">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="icon" ContentSource="Icon" VerticalAlignment="Center"/>
+                <Path x:Name="check" Data="M 4,12 L 9.5,17 L 20,6" Style="{StaticResource IconPath}" Width="13" Height="13"
+                      StrokeThickness="2.4" Visibility="Collapsed" HorizontalAlignment="Left"/>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="16,0,0,0"
+                           Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="icon" Property="Visibility" Value="Collapsed"/>
+            </Trigger>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="SubmenuHeaderTemplate" TargetType="MenuItem">
+        <Grid>
+            <Border x:Name="bd" CornerRadius="5" Padding="8,6" MinWidth="200" Background="Transparent">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter ContentSource="Icon" VerticalAlignment="Center"/>
+                    <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                    <Path Grid.Column="2" Data="M 9,5 L 16,12 L 9,19" Style="{StaticResource IconPath}" Width="9" Height="9" Margin="16,0,0,0"/>
+                </Grid>
+            </Border>
+            <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-4" VerticalOffset="-6" AllowsTransparency="True"
+                   IsOpen="{TemplateBinding IsSubmenuOpen}" Focusable="False" PopupAnimation="Fade">
+                <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="4" Margin="8">
+                    <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3"/></Border.Effect>
+                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                </Border>
+            </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Template" Value="{StaticResource MenuItemTemplate}"/>
+        <Style.Triggers>
+            <Trigger Property="Role" Value="SubmenuHeader">
+                <Setter Property="Template" Value="{StaticResource SubmenuHeaderTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="Separator" x:Key="{x:Static MenuItem.SeparatorStyleKey}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Height="1" Margin="6,4" Background="{DynamicResource TabBorderBrush}" Opacity="0.5"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ Dialog controls ============ -->
+    <Style x:Key="AeroPushButton" TargetType="Button">
+        <!-- The face is always light glass, so the text stays dark in every theme -->
+        <Setter Property="Foreground" Value="#FF1A2B40"/>
+        <Setter Property="MinWidth" Value="88"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border x:Name="face" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#FAFFFFFF" Offset="0"/>
+                                    <GradientStop Color="#C8FFFFFF" Offset="0.49"/>
+                                    <GradientStop Color="#B8DDEBF7" Offset="0.5"/>
+                                    <GradientStop Color="#E0F0F8FF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="12" ShadowDepth="0"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="root" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.6"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AeroPrimaryButton" TargetType="Button" BasedOn="{StaticResource AeroPushButton}">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root">
+                        <Border CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource OrbBorderBrush}" Background="{DynamicResource OrbBrush}"/>
+                        <Border CornerRadius="14,14,0,0" Margin="1,1,1,0" Height="14" VerticalAlignment="Top" Background="{StaticResource GlossBrush}" Opacity="0.8"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ContentPresenter.Effect><DropShadowEffect BlurRadius="2" ShadowDepth="1" Opacity="0.5" Color="#001A40"/></ContentPresenter.Effect>
+                        </ContentPresenter>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="14" ShadowDepth="0"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="root" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Text fields: white pill with an inner shadow, glowing when focused -->
+    <Style x:Key="AeroField" TargetType="Control">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource OmniboxBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource OmniboxBorderBrush}"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Border x:Name="bd" CornerRadius="16" BorderThickness="1" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" Padding="12,0">
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="bd" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="AeroTextBox" TargetType="TextBox" BasedOn="{StaticResource AeroField}">
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style x:Key="AeroPasswordBox" TargetType="PasswordBox" BasedOn="{StaticResource AeroField}">
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+
+    <Style x:Key="AeroCheckBox" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                            <Border x:Name="box" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource OmniboxBorderBrush}" Background="{DynamicResource OmniboxBrush}"/>
+                            <Border x:Name="fill" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource OrbBorderBrush}" Background="{DynamicResource OrbBrush}" Visibility="Collapsed"/>
+                            <Border x:Name="gloss" CornerRadius="4,4,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{StaticResource GlossBrush}" Visibility="Collapsed"/>
+                            <Path x:Name="mark" Data="M 4,12 L 9.5,17 L 20,6" Stroke="White" StrokeThickness="2.6" Stretch="Uniform" Margin="4"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+                        </Grid>
+                        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="fill" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="gloss" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

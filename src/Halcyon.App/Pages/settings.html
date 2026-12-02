@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="aero.css">
+<style>
+  section { padding: 18px 22px; margin-bottom: 16px; }
+  section h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; position: relative; }
+  .field { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); position: relative; }
+  .field:first-of-type { border-top: 0; }
+  .field label { flex: 1; }
+  .field small { display: block; color: var(--subtle); font-size: 12px; }
+  select, .field input[type=text], .field input[type=number] {
+    font: inherit; color: var(--text); background-color: var(--glass-strong); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 16px; min-width: 200px; outline: none;
+  }
+  /* Own chevron, inset as far from the edge as the text is: the native arrow hugs the rounded border. */
+  :root, [data-theme="sky"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c7fe0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  [data-theme="aqua"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e9f7e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  [data-theme="amethyst"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b32c4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  [data-theme="night"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234fb4ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  select {
+    appearance: none; cursor: pointer; padding-right: 42px;
+    background-image: var(--chevron); background-repeat: no-repeat;
+    background-position: right 16px center; background-size: 12px 12px;
+  }
+  .field input[type=number] { min-width: 90px; width: 90px; }
+  select:focus, .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+  [data-theme="night"] select, [data-theme="night"] .field input { background-color: rgba(6,20,43,.7); }
+
+  /* Little glossy orb in front of each choice */
+  .eorb {
+    width: 20px; height: 20px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; position: relative;
+    margin-right: 10px; vertical-align: -5px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0,30,80,.5);
+    background: radial-gradient(circle at 50% 85%, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); border: 1px solid var(--orb-c);
+  }
+  .eorb::after { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 45%; border-radius: 50%;
+                 background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.15)); }
+  .eorb svg { width: 13px; height: 13px; position: relative; z-index: 1; }
+
+  /* Customizable select (Chromium 135+): a real <select>, so keyboard, type-ahead and screen readers keep working,
+     but the drop-down list is ours: a glass panel with glossy rows instead of the plain system list. */
+  @supports (appearance: base-select) {
+    select, ::picker(select) { appearance: base-select; }
+    select { background-image: none; padding-right: 16px; display: inline-flex; align-items: center; gap: 0; }
+    select::picker-icon {
+      content: ""; width: 12px; height: 12px; margin-left: 14px;
+      background: var(--chevron) center / 12px 12px no-repeat; transition: rotate .2s ease;
+    }
+    select:open::picker-icon { rotate: 180deg; }
+    select:open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+    /* The closed control shows a copy of the chosen option (orb + name) via <selectedcontent> */
+    select > button { all: unset; display: flex; align-items: center; flex: 1; min-width: 0; cursor: pointer; }
+    selectedcontent { display: flex; align-items: center; white-space: nowrap; }
+
+    ::picker(select) {
+      border: 1px solid var(--glass-edge); border-radius: 14px; padding: 6px; margin-block: 6px;
+      min-width: anchor-size(width); color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 34%),
+        var(--glass-strong);
+      backdrop-filter: blur(16px) saturate(1.3);
+      box-shadow: var(--shadow), 0 0 0 1px var(--line);
+      opacity: 1; translate: 0 0;
+      transition: opacity .16s ease, translate .16s ease, display .16s allow-discrete, overlay .16s allow-discrete;
+    }
+    [data-theme="night"] ::picker(select) {
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 34%), rgba(16,40,74,.92);
+    }
+    @starting-style { ::picker(select):popover-open { opacity: 0; translate: 0 -6px; } }
+
+    option {
+      display: flex; align-items: center; padding: 7px 14px 7px 8px; border-radius: 10px; cursor: pointer;
+      color: var(--text); background: transparent; transition: background-color .12s;
+    }
+    option::checkmark { display: none; }
+    option:hover, option:focus-visible { background: color-mix(in srgb, var(--glow) 30%, transparent); outline: none; }
+    option:checked {
+      color: #fff; text-shadow: 0 1px 1px rgba(0,30,80,.45);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.12) 48%, rgba(255,255,255,0) 50%),
+        linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c));
+      box-shadow: 0 0 10px var(--glow);
+    }
+    option:checked .eorb { border-color: rgba(255,255,255,.7); }
+  }
+
+
+  .themes { display: flex; gap: 14px; flex-wrap: wrap; }
+  .theme-card {
+    width: 150px; border-radius: 14px; border: 2px solid transparent; padding: 0; overflow: hidden; cursor: pointer;
+    background: none; font: inherit; color: var(--text); text-align: left; box-shadow: 0 2px 8px rgba(0,40,90,.2);
+  }
+  .theme-card .swatch { height: 70px; position: relative; }
+  .theme-card .swatch::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 45%; background: linear-gradient(rgba(255,255,255,.6), rgba(255,255,255,0)); }
+  .theme-card b { display: block; padding: 7px 10px; background: var(--glass-strong); font-weight: 500; }
+  .theme-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--glow), 0 0 16px var(--glow); }
+  .sw-sky { background: radial-gradient(ellipse 120% 50% at 50% 120%, #8fdc5c 0 40%, transparent 41%), linear-gradient(#bfe6ff, #7cc0f0); }
+  .sw-aqua { background: radial-gradient(ellipse 120% 50% at 50% 120%, #a9e06f 0 40%, transparent 41%), linear-gradient(#c8f7e8, #3fbf9c); }
+  .sw-amethyst { background: radial-gradient(ellipse 120% 50% at 50% 120%, #a77fe0 0 40%, transparent 41%), linear-gradient(#cdb4f5, #7e52cc); }
+  .sw-night { background: radial-gradient(ellipse 120% 50% at 50% 120%, #1d6b4a 0 40%, transparent 41%), linear-gradient(#06142b, #10345f); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 12.5px; }
+  .chip button { padding: 2px 6px; }
+  .about { color: var(--subtle); font-size: 12.5px; }
+  .about code { font-size: 12px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div class="orb" id="icon"></div>
+    <h1>Settings</h1>
+  </div>
+
+  <section class="glass">
+    <h2>Look &amp; feel</h2>
+    <div class="themes" id="themes"></div>
+    <div class="field" style="margin-top:12px">
+      <label for="touches">Aero touches on websites<small>Glossy scrollbars and theme-colored checkboxes, sliders and selection — only where a site hasn't styled them itself.</small></label>
+      <div class="switch"><input type="checkbox" id="touches" data-key="aeroWebTouches"><span></span></div>
+    </div>
+    <div class="field">
+      <label for="sounds">Sound effects<small>Soft sounds for popping bubbles, finished downloads, the tab overview and closing tabs.</small></label>
+      <div class="switch"><input type="checkbox" id="sounds" data-key="soundEffects"><span></span></div>
+    </div>
+    <div class="field">
+      <label for="scheme">Website colors<small>Sites that offer a dark mode use it with dark Halcyon themes.</small></label>
+      <select id="scheme" data-key="colorScheme">
+        <button><selectedcontent></selectedcontent></button>
+        <option value="theme"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M 4,11 C 5.3,9.46 6.55,8 8,8 C 9.45,8 10.7,9.46 12,11 C 13.3,12.54 14.55,14 16,14 C 17.45,14 18.7,12.54 20,11"/></svg></span>Match Halcyon theme</option>
+        <option value="system"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg></span>Follow Windows</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="layout">Tab layout<small>Compact: one bar at the top; the Halcyon orb (or Ctrl+Shift+A) shows all your tabs as glass cards.</small></label>
+      <select id="layout" data-key="tabLayout">
+        <button><selectedcontent></selectedcontent></button>
+        <option value="classic"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"><path d="M3 9h5l1.5-3H14l1.5 3H21v10H3z"/></svg></span>Classic tab strip</option>
+        <option value="compact"><span class="eorb"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round"><rect x="3.5" y="4" width="7" height="7" rx="1.5"/><rect x="13.5" y="4" width="7" height="7" rx="1.5"/><rect x="3.5" y="14" width="7" height="7" rx="1.5"/><rect x="13.5" y="14" width="7" height="7" rx="1.5"/></svg></span>Compact bar + tab overview</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="bar">Show bookmarks bar</label>
+      <div class="switch"><input type="checkbox" id="bar" data-key="showBookmarksBar"><span></span></div>
+    </div>
+  </section>
+
+  <section class="glass">
+    <h2>Searching &amp; starting up</h2>
+    <div class="field">
+      <label for="engine">Search engine<small>Used by the address bar and the new tab page.</small></label>
+      <select id="engine" data-key="searchEngine"><button><selectedcontent></selectedcontent></button></select>
+    </div>
+    <div class="field">
+      <label for="suggest">Show search suggestions<small id="suggestInfo">While you type in the address bar or on the new tab page. What you type is sent to your search engine.</small></label>
+      <div class="switch"><input type="checkbox" id="suggest" data-key="searchSuggestions"><span></span></div>
+    </div>
+    <div class="field">
+      <label for="home">Home page<small><code>halcyon://newtab</code> or any web address.</small></label>
+      <input type="text" id="home" data-key="homePage" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="restore">Reopen tabs from last time</label>
+      <div class="switch"><input type="checkbox" id="restore" data-key="restoreSession"><span></span></div>
+    </div>
+  </section>
+
+  <section class="glass">
+    <h2>Ads &amp; trackers</h2>
+    <div class="field">
+      <label for="adblock">Block ads and trackers<small id="abInfo"></small></label>
+      <div class="switch"><input type="checkbox" id="adblock" data-key="adBlock"><span></span></div>
+    </div>
+    <div class="field">
+      <label>Filter lists<small>EasyList + EasyPrivacy, refreshed weekly.</small></label>
+      <button class="btn" id="updateLists">Update now</button>
+    </div>
+    <div class="field" style="display:block">
+      <label>Sites where blocking is off<small>Use the shield button in the toolbar to add or remove a site.</small></label>
+      <div class="chips" id="allow"></div>
+    </div>
+  </section>
+
+  <section class="glass">
+    <h2>Performance &amp; downloads</h2>
+    <div class="field">
+      <label for="suspend">Put background tabs to sleep after (minutes)<small>Saves memory. 0 turns this off. Tabs playing audio stay awake.</small></label>
+      <input type="number" id="suspend" min="0" max="240" data-key="suspendTabsAfterMinutes">
+    </div>
+    <div class="field">
+      <label>Download folder<small id="dlFolder"></small></label>
+      <button class="btn" id="pickFolder">Change…</button>
+    </div>
+  </section>
+
+  <section class="glass">
+    <h2>Privacy</h2>
+    <div class="field">
+      <label>Passwords<small>Saved in an encrypted vault on this PC, locked with your master password. You can export them any time.</small></label>
+      <a class="btn" href="passwords.html">Manage passwords</a>
+    </div>
+    <div class="field" style="display:block">
+      <label>Site permissions<small>Camera, microphone, location and other permissions you told Halcyon to remember.</small></label>
+      <div class="chips" id="perms"></div>
+    </div>
+    <div class="field">
+      <label>Clear cached images and files</label>
+      <button class="btn" data-clear="cache">Clear cache</button>
+    </div>
+    <div class="field">
+      <label>Clear cookies and site data<small>Signs you out of most sites.</small></label>
+      <button class="btn danger" data-clear="cookies">Clear cookies</button>
+    </div>
+    <div class="field">
+      <label>Clear everything<small>History, cookies, cache and form data. Your password vault is kept.</small></label>
+      <button class="btn danger" data-clear="all">Clear all data</button>
+    </div>
+  </section>
+
+  <section class="glass about">
+    <h2 style="color:var(--text)">About Halcyon</h2>
+    <div id="about"></div>
+  </section>
+</main>
+<script src="halcyon.js"></script>
+<script>
+  document.getElementById('icon').innerHTML = halcyon.icons.gear;
+  const $ = (id) => document.getElementById(id);
+  let s;
+
+  function render(next) {
+    s = next;
+    $('themes').innerHTML = s.themes.map((t) => `
+      <button class="theme-card" data-theme-name="${t}" aria-pressed="${t === s.theme}">
+        <div class="swatch sw-${t.toLowerCase()}"></div><b>${t}</b>
+      </button>`).join('');
+    // Replace only the options: the <button><selectedcontent> inside the select must stay.
+    const engine = $('engine');
+    engine.querySelectorAll('option').forEach((o) => o.remove());
+    engine.insertAdjacentHTML('beforeend', s.searchEngines.map((e) =>
+      `<option value="${halcyon.esc(e)}"><span class="eorb">${halcyon.esc(e[0])}</span>${halcyon.esc(e)}</option>`).join(''));
+    engine.value = s.searchEngine; // also refreshes <selectedcontent>
+    $('home').value = s.homePage;
+    $('bar').checked = s.showBookmarksBar;
+    $('touches').checked = s.aeroWebTouches;
+    $('sounds').checked = s.soundEffects;
+    $('scheme').value = s.colorScheme;
+    $('layout').value = s.tabLayout;
+    $('restore').checked = s.restoreSession;
+    $('suggest').checked = s.searchSuggestions;
+    $('suggestInfo').textContent = s.suggestionsAvailable
+      ? 'While you type in the address bar or on the new tab page. What you type is sent to your search engine.'
+      : `${s.searchEngine} doesn't offer suggestions; your history and bookmarks are still suggested.`;
+    $('adblock').checked = s.adBlock;
+    $('suspend').value = s.suspendTabsAfterMinutes;
+    $('dlFolder').textContent = s.downloadFolder;
+    $('abInfo').textContent = `${s.adBlockRules.toLocaleString()} rules loaded` + (s.adBlockUpdated ? ` · lists updated ${s.adBlockUpdated}` : ' · downloading lists…');
+    $('allow').innerHTML = s.adBlockAllowList.length
+      ? s.adBlockAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-allow="${halcyon.esc(h)}" title="Block on this site again">${halcyon.icons.x}</button></span>`).join('')
+      : '<small style="color:var(--subtle)">None</small>';
+  }
+
+  const set = async (key, value) => render(await halcyon.call('settings.set', { key, value }));
+
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.dataset.key) return;
+    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+    set(el.dataset.key, v);
+  });
+  document.addEventListener('click', async (e) => {
+    const card = e.target.closest('[data-theme-name]');
+    if (card) return set('theme', card.dataset.themeName);
+    const allow = e.target.closest('[data-allow]');
+    if (allow) return render(await halcyon.call('adblock.allow', { host: allow.dataset.allow, allowed: false }));
+    const clear = e.target.closest('[data-clear]');
+    if (clear) {
+      if (clear.dataset.clear !== 'cache' && !confirm('Are you sure? This cannot be undone.')) return;
+      const label = clear.textContent;
+      clear.disabled = true;
+      await halcyon.call('data.clear', { what: clear.dataset.clear });
+      clear.textContent = 'Done ✓';
+      setTimeout(() => { clear.textContent = label; clear.disabled = false; }, 1600);
+    }
+  });
+  $('updateLists').addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Updating…';
+    try { render(await halcyon.call('adblock.update')); e.target.textContent = 'Updated ✓'; }
+    catch { e.target.textContent = 'Failed — offline?'; }
+    setTimeout(() => { e.target.textContent = 'Update now'; e.target.disabled = false; }, 2000);
+  });
+  $('pickFolder').addEventListener('click', async () => render(await halcyon.call('settings.pickFolder')));
+
+  halcyon.call('settings.get').then(render);
+
+  async function loadPerms() {
+    const list = await halcyon.call('permissions.list');
+    $('perms').innerHTML = list.length
+      ? list.map((p) => `<span class="chip">${halcyon.esc(halcyon.host(p.origin) || p.origin)} · ${halcyon.esc(p.name)}: <b>${p.state}</b>
+          <button class="btn icon-btn" data-perm-kind="${p.kind}" data-perm-origin="${halcyon.esc(p.origin)}" title="Forget this choice">${halcyon.icons.x}</button></span>`).join('')
+      : '<small style="color:var(--subtle)">None</small>';
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-perm-kind]');
+    if (!b) return;
+    await halcyon.call('permissions.reset', { kind: Number(b.dataset.permKind), origin: b.dataset.permOrigin });
+    loadPerms();
+  });
+  loadPerms();
+  halcyon.call('about').then((a) => {
+    $('about').innerHTML = `Version ${halcyon.esc(a.version)} · Engine: Microsoft Edge WebView2 ${halcyon.esc(a.engine)}<br>
+      Data folder: <code>${halcyon.esc(a.dataFolder)}</code> — <a href="#" id="openData">open</a>`;
+    $('openData').addEventListener('click', (e) => { e.preventDefault(); halcyon.call('openDataFolder'); });
+  });
+</script>
+</body>
+</html>

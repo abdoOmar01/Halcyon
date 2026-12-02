@@ -1,0 +1,219 @@
+/* Halcyon internal pages — Frutiger Aero: sky gradients, glass panels, glossy pills, soft bubbles.
+   Palettes mirror the WPF themes (Themes/*.xaml) and design/tokens.json. */
+
+:root, [data-theme="sky"] {
+  --sky-top: #bfe6ff; --sky-mid: #7cc0f0; --sky-low: #d9f4ff; --grass: #8fdc5c;
+  --glass: rgba(255,255,255,.55); --glass-strong: rgba(255,255,255,.78); --glass-edge: rgba(255,255,255,.9);
+  --line: rgba(60,120,180,.28); --text: #10304f; --subtle: #4f6f8c; --accent: #1c7fe0; --accent-2: #5cd6ff;
+  --glow: rgba(92,214,255,.75); --orb-a: #8fe1ff; --orb-b: #2e8ae6; --orb-c: #1253b3; --danger: #c7372a;
+  --shadow: 0 8px 28px rgba(20,70,130,.22);
+  --hue-shift: 0deg; /* rotates the per-site letter-orb hues to suit the theme */
+  color-scheme: light;
+}
+[data-theme="aqua"] {
+  --sky-top: #c8f7e8; --sky-mid: #66cfb2; --sky-low: #e6fff5; --grass: #a9e06f;
+  --line: rgba(40,140,110,.28); --text: #0f3b32; --subtle: #47786b; --accent: #0e9f7e; --accent-2: #5cffd2;
+  --glow: rgba(92,255,210,.7); --orb-a: #b4ffd8; --orb-b: #2cc58f; --orb-c: #0b7a5c;
+  --shadow: 0 8px 28px rgba(10,100,80,.2);
+}
+[data-theme="amethyst"] {
+  --sky-top: #cdb4f5; --sky-mid: #8e62d6; --sky-low: #e4d2fb; --grass: #a77fe0;
+  --line: rgba(100,50,160,.3); --text: #27103f; --subtle: #4d3a70; --accent: #7b32c4; --accent-2: #c27cff;
+  --glow: rgba(194,124,255,.7); --orb-a: #e3b0ff; --orb-b: #8442d6; --orb-c: #4a1690;
+  --shadow: 0 8px 28px rgba(60,20,110,.28);
+  --hue-shift: 90deg;
+}
+[data-theme="night"] {
+  --sky-top: #06142b; --sky-mid: #10345f; --sky-low: #0b4a5c; --grass: #1d6b4a;
+  --glass: rgba(20,50,90,.55); --glass-strong: rgba(24,58,104,.82); --glass-edge: rgba(140,200,255,.35);
+  --line: rgba(120,180,255,.22); --text: #e6f2ff; --subtle: #93b2d3; --accent: #4fb4ff; --accent-2: #3fc8ff;
+  --glow: rgba(63,200,255,.6); --orb-a: #7fd8ff; --orb-b: #2867c9; --orb-c: #0d2a66;
+  --shadow: 0 8px 28px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+/* No elastic "rubber band" scrolling on Halcyon's pages: pulling past the edge showed the window behind the page
+   as a flat dark band under the scenery. */
+html, body { overscroll-behavior: none; }
+body {
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 115%, var(--grass) 0 38%, transparent 39%),
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(255,255,255,.75), transparent 60%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-low) 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+/* Private windows: a deep violet night, whatever the theme (set by halcyon.js from the host). */
+[data-theme][data-private] {
+  --sky-top: #120a26; --sky-mid: #2c1857; --sky-low: #3d1f5c; --grass: #4a2a7a;
+  --glass: rgba(50,30,90,.55); --glass-strong: rgba(58,34,104,.85); --glass-edge: rgba(200,160,255,.35);
+  --line: rgba(190,150,255,.22); --text: #f1e9ff; --subtle: #b9a6dc; --accent: #b48cff; --accent-2: #c27cff;
+  --glow: rgba(194,124,255,.6); --orb-a: #e3b0ff; --orb-b: #8442d6; --orb-c: #3a1275;
+  --shadow: 0 8px 28px rgba(0,0,0,.5);
+  color-scheme: dark;
+  --night-glow: rgba(190,120,255,.22);
+}
+[data-theme="night"] body {
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 118%, var(--grass) 0 36%, transparent 37%),
+    radial-gradient(ellipse 60% 40% at 80% 0%, var(--night-glow, rgba(80,160,255,.25)), transparent 70%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 60%, var(--sky-low) 100%);
+  background-attachment: fixed;
+}
+
+/* Rising bubbles (decorative, pure CSS) */
+.bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.bubbles i {
+  position: absolute; bottom: -80px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,.25) 10% 40%, rgba(255,255,255,.06) 62%, rgba(255,255,255,.35) 72%, transparent 74%);
+  box-shadow: inset 0 0 10px rgba(255,255,255,.35);
+  animation: rise linear infinite;
+  opacity: .8;
+}
+[data-theme="night"] .bubbles i { opacity: .35; }
+
+/* Interactive bubbles: they light up under the pointer and pop when clicked (halcyon.js). The box itself stays
+   click-through; only the bubbles catch the pointer, and only where no page content sits above them. */
+.bubbles.interactive i { pointer-events: auto; cursor: pointer; transition: opacity .25s, filter .25s, box-shadow .25s; }
+.bubbles.interactive i:hover {
+  opacity: 1; filter: brightness(1.2) saturate(1.3);
+  box-shadow: inset 0 0 14px rgba(255,255,255,.8), 0 0 16px var(--glow), 0 0 4px rgba(255,255,255,.9);
+}
+[data-theme="night"] .bubbles.interactive i:hover { opacity: .9; }
+.bubbles .pop-ring, .bubbles .pop-drop { position: fixed; border-radius: 50%; pointer-events: none; }
+.bubbles .pop-ring { border: 2px solid rgba(255,255,255,.95); box-shadow: 0 0 12px var(--glow), inset 0 0 8px rgba(255,255,255,.6); }
+.bubbles .pop-drop {
+  background: radial-gradient(circle at 35% 30%, #fff 0 28%, rgba(255,255,255,.45) 55%, rgba(255,255,255,0) 72%);
+  box-shadow: 0 0 6px var(--glow);
+}
+@keyframes rise {
+  from { transform: translate3d(0,0,0); }
+  50% { transform: translate3d(22px,-55vh,0); }
+  to { transform: translate3d(-10px,-115vh,0); }
+}
+/* Freeze while the tab is in the background (halcyon.js toggles .halcyon-hidden), so switching back continues
+   from the same frame instead of jumping to wherever the clock says the bubbles should be by now. */
+.halcyon-hidden .bubbles i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .bubbles i { animation: none; display: none; } }
+
+main { position: relative; z-index: 1; }
+
+/* Glass panel */
+.glass {
+  background: linear-gradient(180deg, var(--glass-strong), var(--glass));
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.8);
+  backdrop-filter: blur(14px) saturate(1.3);
+  position: relative;
+}
+.glass::before { /* top gloss */
+  content: ""; position: absolute; left: 1px; right: 1px; top: 1px; height: 42%;
+  border-radius: 15px 15px 40% 40% / 15px 15px 18px 18px;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+  pointer-events: none;
+}
+[data-theme="night"] .glass::before { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0)); }
+
+/* Page scaffold for list pages */
+.page { max-width: 880px; margin: 0 auto; padding: 36px 20px 80px; }
+.page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.page-head h1 { margin: 0; font-weight: 300; font-size: 30px; letter-spacing: .3px; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+[data-theme="night"] .page-head h1 { text-shadow: 0 0 12px var(--glow); }
+.page-head .spacer { flex: 1; }
+
+/* Orb icon */
+.orb {
+  width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative;
+  background: radial-gradient(circle at 50% 85%, var(--orb-a), var(--orb-b) 55%, var(--orb-c));
+  border: 1px solid var(--orb-c);
+  box-shadow: 0 2px 6px rgba(0,40,100,.3), inset 0 0 0 1px rgba(255,255,255,.35);
+  color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0,30,80,.5);
+}
+.orb::after {
+  content: ""; position: absolute; left: 12%; right: 12%; top: 5%; height: 46%; border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.15));
+}
+.orb svg { width: 55%; height: 55%; position: relative; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,30,80,.45)); }
+
+/* Search / text inputs: white pill with inner glow */
+.pill-input {
+  width: 100%; height: 40px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--glass-strong); color: var(--text);
+  font: inherit; font-size: 15px; outline: none;
+  box-shadow: inset 0 2px 4px rgba(0,40,90,.12), 0 1px 0 rgba(255,255,255,.7);
+  transition: box-shadow .15s, border-color .15s;
+}
+.pill-input:focus { border-color: var(--accent); box-shadow: inset 0 2px 4px rgba(0,40,90,.12), 0 0 0 3px var(--glow); }
+[data-theme="night"] .pill-input { background: rgba(6,20,43,.7); }
+
+/* Glossy buttons */
+.btn {
+  appearance: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px;
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer; position: relative;
+  background: linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.7) 49%, rgba(215,235,250,.75) 50%, rgba(235,246,255,.9) 100%);
+  box-shadow: 0 1px 3px rgba(0,40,90,.18);
+  transition: box-shadow .15s, transform .05s;
+}
+.btn:hover { box-shadow: 0 0 0 1px var(--accent-2), 0 0 12px var(--glow); }
+.btn:active { transform: translateY(1px); }
+.btn.primary {
+  color: #fff; border-color: var(--orb-c); text-shadow: 0 1px 1px rgba(0,30,80,.45);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--orb-a) 70%, white) 0%, var(--orb-b) 50%, var(--orb-c) 51%, var(--orb-b) 100%);
+}
+.btn.danger { color: var(--danger); }
+[data-theme="night"] .btn:not(.primary) {
+  background: linear-gradient(180deg, rgba(90,140,200,.45) 0%, rgba(40,80,140,.45) 49%, rgba(20,50,100,.5) 50%, rgba(30,70,120,.5) 100%);
+}
+.icon-btn { padding: 5px 9px; line-height: 0; }
+.icon-btn svg { width: 14px; height: 14px; }
+
+/* Lists */
+.list { list-style: none; margin: 0; padding: 6px; }
+.row {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px;
+  transition: background .12s;
+}
+.row:hover { background: rgba(255,255,255,.45); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+[data-theme="night"] .row:hover { background: rgba(255,255,255,.07); }
+.row .orb { width: 28px; height: 28px; font-size: 12px; }
+.row .main { flex: 1; min-width: 0; }
+.row .title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); text-decoration: none; font-weight: 500; }
+.row .title:hover { color: var(--accent); text-decoration: underline; }
+.row .sub { display: block; font-size: 12px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .meta { font-size: 12px; color: var(--subtle); white-space: nowrap; }
+.row .actions { display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+.row:hover .actions, .row:focus-within .actions { opacity: 1; }
+.group-title { margin: 18px 8px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--subtle); }
+.empty { text-align: center; padding: 48px 20px; color: var(--subtle); }
+
+.progress { height: 6px; border-radius: 3px; background: rgba(0,40,90,.12); overflow: hidden; margin-top: 4px; }
+.progress > b { display: block; height: 100%; border-radius: 3px; background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: 0 0 6px var(--glow); }
+
+a { color: var(--accent); }
+::selection { background: var(--accent); color: #fff; }
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-thumb { border-radius: 6px; border: 3px solid transparent; background: rgba(60,120,180,.35) padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent) padding-box; }
+
+/* Glossy toggle switch */
+.switch { position: relative; width: 50px; height: 26px; flex: none; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 13px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(0,30,70,.18), rgba(255,255,255,.4)); transition: background .2s;
+  box-shadow: inset 0 2px 3px rgba(0,30,70,.2);
+}
+.switch span::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #fff, #dfeaf5 60%, #b9cde0); box-shadow: 0 1px 3px rgba(0,30,70,.4);
+  transition: transform .2s;
+}
+.switch input:checked + span { background: linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); box-shadow: 0 0 8px var(--glow); }
+.switch input:checked + span::after { transform: translateX(24px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

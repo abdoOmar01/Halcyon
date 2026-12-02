@@ -1,0 +1,14 @@
+<Application x:Class="Halcyon.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnLastWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Default palette so the designer and early startup resolve every key; ThemeManager swaps it. -->
+                <ResourceDictionary Source="Themes/Sky.xaml"/>
+                <ResourceDictionary Source="Themes/Aero.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

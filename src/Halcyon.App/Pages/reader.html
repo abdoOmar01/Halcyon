@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader view</title>
+<link rel="stylesheet" href="aero.css">
+<style>
+  .bar {
+    position: sticky; top: 12px; z-index: 5; width: min(820px, 94vw); margin: 12px auto 0;
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-radius: 999px;
+  }
+  .bar .site { flex: 1; min-width: 0; font-size: 13px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+  .bar .btn { padding: 5px 12px; }
+  article { width: min(820px, 94vw); margin: 18px auto 60px; padding: 38px clamp(20px, 6vw, 64px) 30px; }
+  article > * { position: relative; }
+  .kicker { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  h1.title { font-weight: 300; font-size: clamp(28px, 4vw, 40px); line-height: 1.2; margin: 0 0 12px; }
+  .meta { color: var(--subtle); font-size: 14px; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  iframe { display: block; width: 100%; border: 0; min-height: 200px; background: transparent; }
+  .missing { text-align: center; padding: 60px 20px; color: var(--subtle); }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar glass">
+    <span class="site" id="site"></span>
+    <button class="btn" id="smaller" title="Smaller text">A−</button>
+    <button class="btn" id="bigger" title="Larger text">A+</button>
+    <button class="btn" id="font" title="Switch typeface">Serif</button>
+    <button class="btn primary" id="exit" title="Back to the original page (F9)">Exit reader</button>
+  </div>
+  <article class="glass" id="article">
+    <div class="kicker" id="kicker"></div>
+    <h1 class="title" id="title"></h1>
+    <div class="meta" id="meta"></div>
+    <iframe id="body" title="Article"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
+  </article>
+</main>
+<script src="halcyon.js"></script>
+<script>
+  // The article HTML comes from a website, so it never runs here:
+  //  1. it's sanitised in an inert DOMParser document (no scripts execute there),
+  //  2. rendered in a sandboxed iframe WITHOUT allow-scripts,
+  //  3. under a CSP that only allows images/media and Halcyon's own stylesheets.
+  const $ = (id) => document.getElementById(id);
+  const sourceUrl = new URLSearchParams(location.search).get('url') || '';
+  let size = 19, serif = false;
+  try { size = Number(localStorage.getItem('halcyon.reader.size')) || 19; serif = localStorage.getItem('halcyon.reader.serif') === '1'; } catch {}
+
+  const DROP = 'script,style,link,meta,base,iframe,frame,frameset,object,embed,applet,form,input,button,select,textarea,noscript,template,portal,svg script';
+  function sanitize(html) {
+    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    doc.querySelectorAll(DROP).forEach((n) => n.remove());
+    for (const el of doc.body.querySelectorAll('*')) {
+      for (const attr of [...el.attributes]) {
+        const name = attr.name.toLowerCase(), value = attr.value.trim().toLowerCase();
+        const urlAttr = ['href', 'src', 'xlink:href', 'action', 'formaction', 'poster', 'srcset', 'data'].includes(name);
+        // 'class' too: site class names could collide with Halcyon's own (.page, .glass, .btn…); ids stay for footnote links.
+        if (name.startsWith('on') || name === 'style' || name === 'class' || name === 'srcdoc' ||
+            (urlAttr && /^(javascript|vbscript|data:text\/html)/.test(value.replace(/\s/g, '')))) el.removeAttribute(attr.name);
+      }
+      if (el.tagName === 'A') { el.setAttribute('target', '_top'); el.setAttribute('rel', 'noopener noreferrer'); }
+    }
+    return doc.body.innerHTML;
+  }
+
+  function frameDoc(content, theme) {
+    const csp = "default-src 'none'; img-src https: http: data:; media-src https: http:; style-src https://halcyon.local 'unsafe-inline'; font-src https://halcyon.local";
+    return `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="${csp}">
+      <base target="_top">
+      <link rel="stylesheet" href="https://halcyon.local/aero.css"><link rel="stylesheet" href="https://halcyon.local/reader-content.css">
+      </head><body class="${serif ? 'serif' : ''}" style="--reader-size:${size}px">${content}</body></html>`;
+  }
+
+  const frame = $('body');
+  let safeContent = '';
+  function render() {
+    frame.srcdoc = frameDoc(safeContent, document.documentElement.dataset.theme || 'sky');
+    $('font').textContent = serif ? 'Sans' : 'Serif';
+  }
+  // Grow the frame to its content (same-origin sandbox, so the parent may measure it).
+  frame.addEventListener('load', () => {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    const fit = () => { frame.style.height = doc.documentElement.scrollHeight + 'px'; };
+    fit();
+    new ResizeObserver(fit).observe(doc.body);
+    doc.querySelectorAll('img').forEach((img) => img.addEventListener('load', fit));
+  });
+
+  // Follow live theme switches inside the article too.
+  new MutationObserver(() => {
+    const d = frame.contentDocument;
+    if (d) d.documentElement.dataset.theme = document.documentElement.dataset.theme;
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  function save() { try { localStorage.setItem('halcyon.reader.size', size); localStorage.setItem('halcyon.reader.serif', serif ? '1' : '0'); } catch {} }
+  $('smaller').onclick = () => { size = Math.max(14, size - 1); save(); render(); };
+  $('bigger').onclick = () => { size = Math.min(28, size + 1); save(); render(); };
+  $('font').onclick = () => { serif = !serif; save(); render(); };
+  $('exit').onclick = () => history.length > 1 ? history.back() : halcyon.call('navigate', { text: sourceUrl });
+
+  halcyon.call('reader.get').then(({ url, article }) => {
+    if (!article || url !== sourceUrl) {
+      // e.g. a restored session: the extracted article is gone, so go back to the real page.
+      if (/^https?:\/\//.test(sourceUrl)) halcyon.call('navigate', { text: sourceUrl });
+      else $('article').innerHTML = '<div class="missing">Nothing to read here.</div>';
+      return;
+    }
+    const host = halcyon.host(url);
+    document.title = article.title || 'Reader view';
+    $('site').textContent = host;
+    $('kicker').textContent = article.siteName || host;
+    $('title').textContent = article.title || '';
+    const minutes = Math.max(1, Math.round((article.length || 0) / 1100));
+    const bits = [article.byline, article.publishedTime && new Date(article.publishedTime).toLocaleDateString(), `${minutes} min read`].filter(Boolean);
+    $('meta').textContent = bits.join(' · ');
+    if (article.lang) frame.setAttribute('lang', article.lang);
+    if (article.dir) $('article').setAttribute('dir', article.dir);
+    safeContent = sanitize(article.content);
+    render();
+  });
+</script>
+</body>
+</html>

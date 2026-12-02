@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="{{THEME}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}
+  main { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; }
+  .card { max-width: 560px; width: 100%; padding: 34px 36px 30px; text-align: center; }
+  .card > * { position: relative; }
+  .orb.big { width: 96px; height: 96px; margin: 0 auto 22px; box-shadow: 0 8px 26px rgba(0,40,100,.35), 0 0 34px var(--glow), inset 0 0 0 1px rgba(255,255,255,.4); }
+  .orb.big svg { width: 58%; height: 58%; }
+  h1 { margin: 0 0 10px; font-weight: 300; font-size: 28px; }
+  p { margin: 0 0 8px; color: var(--subtle); }
+  .url { font-size: 12.5px; word-break: break-all; color: var(--subtle); opacity: .85; margin-top: 14px; }
+  .actions { display: flex; gap: 10px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
+  .actions a { text-decoration: none; }
+  .code { font-size: 11px; color: var(--subtle); opacity: .6; margin-top: 18px; letter-spacing: .5px; }
+</style>
+</head>
+<body>
+<div class="bubbles" aria-hidden="true">{{BUBBLES}}</div>
+<main>
+  <div class="card glass">
+    <div class="orb big">{{ICON}}</div>
+    <h1>{{TITLE}}</h1>
+    <p>{{MESSAGE}}</p>
+    <div class="url">{{URL}}</div>
+    <div class="actions">
+      <a class="btn primary" href="{{RETRY}}">Try again</a>
+      {{EXTRA}}
+    </div>
+    <div class="code">{{CODE}}</div>
+  </div>
+</main>
+<script>
+  const syncHidden = () => {
+    document.documentElement.classList.toggle('halcyon-hidden', document.hidden);
+    for (const a of document.getAnimations()) document.hidden ? a.pause() : a.play();
+  };
+  document.addEventListener('visibilitychange', syncHidden); syncHidden();
+</script>
+</body>
+</html>

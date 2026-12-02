@@ -1,0 +1,358 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Web.WebView2.Core;
+using Halcyon.App.Services;
+using Halcyon.Core;
+
+namespace Halcyon.App.Browser;
+
+/// <summary>
+/// RPC between internal pages (https://halcyon.local/*.html) and the host.
+/// Page → host: {"id": 1, "type": "history.list", "args": {...}}
+/// Host → page: {"id": 1, "result": ...} or {"id": 1, "error": "..."}; pushes: {"event": "theme", "data": ...}
+/// Only messages whose source is the internal origin are honoured.
+/// </summary>
+internal static class PageBridge
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static async void Handle(BrowserTab tab, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!InternalPages.IsInternal(e.Source) || tab.Core is not { } core) return;
+
+        JsonNode? msg;
+        try { msg = JsonNode.Parse(e.WebMessageAsJson); }
+        catch (JsonException) { return; }
+        var id = msg?["id"]?.GetValue<int>() ?? 0;
+        var type = msg?["type"]?.GetValue<string>() ?? "";
+        var args = msg?["args"] as JsonObject ?? [];
+
+        object? result;
+        string? error = null;
+        try { result = await Dispatch(tab, type, args); }
+        catch (Exception ex) { result = null; error = ex.Message; }
+
+        if (tab.Core is null) return; // tab closed meanwhile
+        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, result, error }, Json));
+    }
+
+    public static void Push(BrowserTab tab, string evt, object? data)
+    {
+        if (tab.Core is { } core && tab.IsInternal)
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = evt, data }, Json));
+    }
+
+    private static string Str(JsonObject a, string key) => a[key]?.GetValue<string>() ?? "";
+    private static long Long(JsonObject a, string key) => a[key]?.GetValue<long>() ?? 0;
+
+    private static async Task<object?> Dispatch(BrowserTab tab, string type, JsonObject a)
+    {
+        var shell = tab.Owner ?? throw new InvalidOperationException("Tab has no window");
+        var db = AppServices.Db;
+        var settings = AppServices.Settings;
+
+        switch (type)
+        {
+            case "theme": return ThemeInfo(tab);
+
+            case "navigate":
+            {
+                var url = Omnibox.Resolve(Str(a, "text"), settings.Current.SearchTemplate);
+                if (url is null) return false;
+                if (a["newTab"]?.GetValue<bool>() == true) shell.OpenTab(url, background: true);
+                else tab.Navigate(url);
+                return true;
+            }
+
+            // The New Tab search box's dropdown: the same list as the address bar. The page asks once at once
+            // (history and bookmarks), then again with web=true after a pause in typing.
+            case "suggest":
+            {
+                var text = Str(a, "text");
+                var rows = SuggestionBuilder.Local(text);
+                if (a["web"]?.GetValue<bool>() == true && rows.Count > 0)
+                    rows = SuggestionBuilder.Merge(rows, SuggestionBuilder.Web(text, await SuggestService.GetAsync(text, CancellationToken.None)));
+                return rows.Take(SuggestionBuilder.MaxRows).Select(s => new { text = s.Text, detail = s.Detail, url = s.Url, kind = s.Kind }).ToList();
+            }
+
+            case "topSites":
+            {
+                var bookmarks = db.Bookmarks.All().Take(8).Select(b => new { url = b.Url, title = b.Title, bookmark = true });
+                var top = db.History.TopSites(16).Select(s => new { url = s.Url, title = s.Title, bookmark = false });
+                return bookmarks.Concat(top).DistinctBy(s => s.url).Take(12).ToList();
+            }
+
+            case "history.list":
+                return db.History.Recent(Str(a, "q"), (int)Math.Clamp(Long(a, "limit"), 1, 500), (int)Long(a, "offset"));
+            case "history.delete": db.History.Delete(Long(a, "id")); return true;
+            case "history.clear": db.History.Clear(); return true;
+
+            case "bookmarks.list": return db.Bookmarks.All();
+            case "bookmarks.add": return db.Bookmarks.Add(Str(a, "url"), Str(a, "title"));
+            case "bookmarks.rename": db.Bookmarks.Rename(Long(a, "id"), Str(a, "title")); return true;
+            case "bookmarks.remove": db.Bookmarks.Remove(Long(a, "id")); return true;
+
+            case "downloads.list":
+                return AppServices.Downloads.Items.Select(d => new
+                {
+                    id = d.Id, url = d.Url, fileName = d.FileName, path = d.FilePath,
+                    state = d.State, status = d.Status, percent = d.Percent, exists = File.Exists(d.FilePath),
+                }).ToList();
+            case "downloads.open": FindDownload(a)?.OpenCommand.Execute(null); return true;
+            case "downloads.show": FindDownload(a)?.ShowInFolderCommand.Execute(null); return true;
+            case "downloads.cancel": FindDownload(a)?.CancelCommand.Execute(null); return true;
+            case "downloads.clear": AppServices.Downloads.ClearFinished(); return true;
+
+            case "settings.get": return SettingsInfo();
+            case "settings.set":
+                ApplySetting(Str(a, "key"), a["value"]);
+                return SettingsInfo();
+            case "settings.pickFolder":
+            {
+                var dlg = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = settings.Current.DownloadDirectory };
+                if (dlg.ShowDialog() == true) settings.Update(s => s.DownloadFolder = dlg.FolderName);
+                return SettingsInfo();
+            }
+            case "adblock.update":
+                await AppServices.AdBlock.LoadAndRefreshAsync(force: true);
+                shell.ResetCosmetics();
+                return SettingsInfo();
+            case "adblock.allow":
+                AppServices.AdBlock.SetSiteAllowed(Str(a, "host"), a["allowed"]?.GetValue<bool>() ?? false);
+                shell.ResetCosmetics();
+                return SettingsInfo();
+
+            case "data.clear":
+            {
+                var kinds = Str(a, "what") switch
+                {
+                    "cache" => CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage,
+                    "cookies" => CoreWebView2BrowsingDataKinds.Cookies | CoreWebView2BrowsingDataKinds.AllDomStorage,
+                    _ => CoreWebView2BrowsingDataKinds.AllProfile,
+                };
+                await tab.Core!.Profile.ClearBrowsingDataAsync(kinds);
+                if (Str(a, "what") == "all") db.History.Clear();
+                return true;
+            }
+
+            case "permissions.list":
+            {
+                var settingsList = await tab.Core!.Profile.GetNonDefaultPermissionSettingsAsync();
+                return settingsList.Select(p => new
+                {
+                    origin = p.PermissionOrigin,
+                    kind = (int)p.PermissionKind,
+                    name = WebUi.Name(p.PermissionKind),
+                    state = p.PermissionState == CoreWebView2PermissionState.Allow ? "Allowed" : "Blocked",
+                }).OrderBy(p => p.origin).ToList();
+            }
+            case "permissions.reset":
+                await tab.Core!.Profile.SetPermissionStateAsync((CoreWebView2PermissionKind)(int)Long(a, "kind"), Str(a, "origin"),
+                    CoreWebView2PermissionState.Default);
+                return true;
+
+            case "vault.state": return VaultState();
+            case "vault.create":
+            {
+                var pw = Str(a, "password");
+                if (VaultService.Exists) throw new InvalidOperationException("There already is a vault.");
+                if (pw.Length < 8) throw new InvalidOperationException("Use at least 8 characters.");
+                var (added, unreadable) = await VaultService.CreateAsync(pw);
+                return new { state = VaultState(), imported = added, unreadable };
+            }
+            case "vault.unlock": return new { ok = await VaultService.UnlockAsync(Str(a, "password")), state = VaultState() };
+            case "vault.lock": VaultService.Lock(); return VaultState();
+            case "vault.list":
+                return OpenVault().Logins.OrderBy(l => HostOf(l.Origin)).ThenBy(l => l.Username).Select(l => new
+                {
+                    id = l.Id, origin = l.Origin, host = HostOf(l.Origin), username = l.Username, note = l.Note,
+                    updated = l.Updated, lastUsed = l.LastUsed,
+                }).ToList();
+            case "vault.reveal": return FindLogin(a).Password;
+            case "vault.copy":
+            {
+                var l = FindLogin(a);
+                VaultService.CopySecret(Str(a, "what") == "username" ? l.Username : l.Password);
+                return true;
+            }
+            case "vault.save":
+            {
+                var v = OpenVault();
+                var url = Str(a, "url").Trim();
+                if (!url.Contains("://")) url = "https://" + url;
+                if (Vault.OriginOf(url) is null) throw new InvalidOperationException("Enter the site's web address, like example.com.");
+                if (Str(a, "password").Length == 0) throw new InvalidOperationException("The password is empty.");
+                var id = Str(a, "id");
+                if (id.Length > 0 && v.Logins.FirstOrDefault(l => l.Id == id) is { } old)
+                    v.Update(old with { Origin = url, Username = Str(a, "username"), Password = Str(a, "password"), Note = Str(a, "note") });
+                else v.Upsert(url, Str(a, "username"), Str(a, "password"), Str(a, "note"));
+                VaultService.NotifyChanged();
+                return true;
+            }
+            case "vault.delete": OpenVault().Remove(Str(a, "id")); VaultService.NotifyChanged(); return true;
+            case "vault.generate":
+                return PasswordGenerator.Generate((int)Math.Clamp(Long(a, "length"), 8, 128),
+                    Bool(a, "upper", true), Bool(a, "digits", true), Bool(a, "symbols", true));
+            case "vault.import":
+            {
+                var v = OpenVault();
+                var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Password files (*.csv)|*.csv|All files|*.*", Title = "Import passwords" };
+                if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
+                var (entries, err) = PasswordCsv.Read(await File.ReadAllTextAsync(dlg.FileName));
+                if (err is not null) return new { error = err };
+                var (added, updated) = v.Merge(entries.Select(x => (x.Url, x.Username, x.Password, x.Note)));
+                VaultService.NotifyChanged();
+                return new { added, updated, skipped = entries.Count - added - updated };
+            }
+            case "vault.export":
+            {
+                var v = OpenVault();
+                if (!await VaultService.CheckPasswordAsync(Str(a, "password"))) return new { error = "That isn't the master password." };
+                var dlg = new Microsoft.Win32.SaveFileDialog
+                {
+                    Filter = "Password file (*.csv)|*.csv", Title = "Export passwords",
+                    FileName = $"Halcyon passwords {DateTime.Now:yyyy-MM-dd}.csv",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                };
+                if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
+                await File.WriteAllTextAsync(dlg.FileName, PasswordCsv.Write(v.Logins), new System.Text.UTF8Encoding(false));
+                return new { path = dlg.FileName, count = v.Logins.Count };
+            }
+            case "vault.changePassword":
+            {
+                OpenVault();
+                if (!await VaultService.CheckPasswordAsync(Str(a, "current"))) throw new InvalidOperationException("The current master password isn't right.");
+                if (Str(a, "next").Length < 8) throw new InvalidOperationException("Use at least 8 characters.");
+                await VaultService.ChangePasswordAsync(Str(a, "next"));
+                return true;
+            }
+            case "vault.unnever": OpenVault().SetNeverSave(Str(a, "origin"), false); VaultService.NotifyChanged(); return VaultState();
+            case "vault.importEngine":
+            {
+                OpenVault();
+                var (added, updated, unreadable, error) = VaultService.ImportFromEngine();
+                return new { added, updated, unreadable, error };
+            }
+
+            case "reader.get":
+                return new { url = tab.ReaderSourceUrl, article = tab.ReaderArticle };
+
+            case "about":
+                return new
+                {
+                    version = typeof(PageBridge).Assembly.GetName().Version?.ToString(3),
+                    engine = AppServices.WebEnv.BrowserVersionString,
+                    dataFolder = AppPaths.Root,
+                };
+            case "openDataFolder":
+                Process.Start("explorer.exe", $"\"{AppPaths.Root}\"");
+                return true;
+
+            default: throw new InvalidOperationException($"Unknown request '{type}'");
+        }
+    }
+
+    private static bool Bool(JsonObject a, string key, bool fallback) =>
+        a[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    private static string HostOf(string origin) => Uri.TryCreate(origin, UriKind.Absolute, out var u) ? u.Host : origin;
+
+    private static System.Windows.Window? OwnerWindow(BrowserTab tab) =>
+        tab.View is { } view ? System.Windows.Window.GetWindow(view) : System.Windows.Application.Current.MainWindow;
+
+    private static Vault OpenVault() => VaultService.Current ?? throw new InvalidOperationException("locked");
+
+    private static Login FindLogin(JsonObject a) =>
+        OpenVault().Logins.FirstOrDefault(l => l.Id == Str(a, "id")) ?? throw new InvalidOperationException("That login is gone.");
+
+    private static object VaultState()
+    {
+        var s = AppServices.Settings.Current;
+        var v = VaultService.Current;
+        return new
+        {
+            exists = VaultService.Exists,
+            unlocked = v is not null,
+            count = v?.Logins.Count ?? 0,
+            never = v?.NeverSave.ToList() ?? [],
+            autoFill = s.VaultAutoFill,
+            autoLockMinutes = s.VaultAutoLockMinutes,
+            addressAutofill = s.AddressAutofill,
+        };
+    }
+
+    private static DownloadItem? FindDownload(JsonObject a)
+    {
+        var id = Long(a, "id");
+        return AppServices.Downloads.Items.FirstOrDefault(d => d.Id == id);
+    }
+
+    /// <summary>The palette a page should use. Private windows always get the dark violet "private" look.</summary>
+    public static object ThemeInfo(BrowserTab tab) => tab.IsPrivate
+        ? new { name = "night", dark = true, accent = "#b48cff", glow = "#c27cff", @private = true, sounds = AppServices.Settings.Current.SoundEffects }
+        : new
+        {
+            name = ThemeManager.Current.ToLowerInvariant(),
+            dark = ThemeManager.IsDark,
+            accent = ThemeManager.Css("AccentColor"),
+            glow = ThemeManager.Css("GlowColor"),
+            @private = false,
+            sounds = AppServices.Settings.Current.SoundEffects,
+        };
+
+    private static object SettingsInfo()
+    {
+        var s = AppServices.Settings.Current;
+        var ab = AppServices.AdBlock;
+        return new
+        {
+            searchEngine = s.SearchEngine,
+            searchEngines = SearchEngine.All.Select(e => e.Name),
+            searchSuggestions = s.SearchSuggestions,
+            soundEffects = s.SoundEffects,
+            suggestionsAvailable = SearchEngine.ByName(s.SearchEngine).SuggestTemplate is not null,
+            homePage = s.HomePage,
+            theme = s.Theme,
+            aeroWebTouches = s.AeroWebTouches,
+            tabLayout = s.TabLayout,
+            colorScheme = s.ColorScheme,
+            themes = Settings.Themes,
+            adBlock = s.AdBlock,
+            adBlockAllowList = s.AdBlockAllowList,
+            adBlockRules = ab.RuleCount,
+            adBlockUpdated = ab.ListsUpdated?.ToString("g"),
+            restoreSession = s.RestoreSession,
+            showBookmarksBar = s.ShowBookmarksBar,
+            suspendTabsAfterMinutes = s.SuspendTabsAfterMinutes,
+            downloadFolder = s.DownloadDirectory,
+        };
+    }
+
+    private static void ApplySetting(string key, JsonNode? v)
+    {
+        AppServices.Settings.Update(s =>
+        {
+            switch (key)
+            {
+                case "searchEngine": s.SearchEngine = SearchEngine.ByName(v?.GetValue<string>()).Name; break;
+                case "homePage": s.HomePage = string.IsNullOrWhiteSpace(v?.GetValue<string>()) ? InternalPages.NewTabDisplay : v!.GetValue<string>().Trim(); break;
+                case "theme": s.Theme = v?.GetValue<string>() ?? "Sky"; break;
+                case "adBlock": s.AdBlock = v?.GetValue<bool>() ?? true; break;
+                case "searchSuggestions": s.SearchSuggestions = v?.GetValue<bool>() ?? true; break;
+                case "vaultAutoFill": s.VaultAutoFill = v?.GetValue<bool>() ?? true; break;
+                case "vaultAutoLockMinutes": s.VaultAutoLockMinutes = Math.Clamp(v?.GetValue<int>() ?? 0, 0, 1440); break;
+                case "addressAutofill": s.AddressAutofill = v?.GetValue<bool>() ?? true; break;
+                case "soundEffects": s.SoundEffects = v?.GetValue<bool>() ?? true; break;
+                case "tabLayout": s.TabLayout = v?.GetValue<string>() == "compact" ? "compact" : "classic"; break;
+                case "aeroWebTouches": s.AeroWebTouches = v?.GetValue<bool>() ?? true; break;
+                case "colorScheme": s.ColorScheme = v?.GetValue<string>() == "system" ? "system" : "theme"; break;
+                case "restoreSession": s.RestoreSession = v?.GetValue<bool>() ?? true; break;
+                case "showBookmarksBar": s.ShowBookmarksBar = v?.GetValue<bool>() ?? true; break;
+                case "suspendTabsAfterMinutes": s.SuspendTabsAfterMinutes = Math.Clamp(v?.GetValue<int>() ?? 5, 0, 240); break;
+                default: throw new InvalidOperationException($"Unknown setting '{key}'");
+            }
+        });
+    }
+}

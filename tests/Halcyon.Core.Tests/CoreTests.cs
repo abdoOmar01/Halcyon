@@ -1,0 +1,196 @@
+using Halcyon.Core;
+
+namespace Halcyon.Core.Tests;
+
+public class OmniboxTests
+{
+    private const string T = "https://s.test/?q={0}";
+
+    [Theory]
+    [InlineData("example.com", "https://example.com")]
+    [InlineData("  sub.example.co.uk/path?x=1 ", "https://sub.example.co.uk/path?x=1")]
+    [InlineData("https://example.com/a", "https://example.com/a")]
+    [InlineData("http://plain.test", "http://plain.test")]
+    [InlineData("localhost:5173", "http://localhost:5173")]
+    [InlineData("localhost", "http://localhost")]
+    [InlineData("192.168.1.1", "http://192.168.1.1")]
+    [InlineData("10.0.0.2:8080/admin", "http://10.0.0.2:8080/admin")]
+    [InlineData("about:blank", "about:blank")]
+    [InlineData("halcyon://history", "https://halcyon.local/history.html")]
+    [InlineData("halcyon://settings/", "https://halcyon.local/settings.html")]
+    [InlineData("surf://settings", "https://halcyon.local/settings.html")] // the old name still works
+    public void Urls(string input, string expected) => Assert.Equal(expected, Omnibox.Resolve(input, T));
+
+    [Theory]
+    [InlineData("frutiger aero", "https://s.test/?q=frutiger%20aero")]
+    [InlineData("wpf", "https://s.test/?q=wpf")]
+    [InlineData("what is 1.5", "https://s.test/?q=what%20is%201.5")]
+    [InlineData("c# & .net", "https://s.test/?q=c%23%20%26%20.net")]
+    [InlineData("file.txt is here", "https://s.test/?q=file.txt%20is%20here")]
+    public void Searches(string input, string expected) => Assert.Equal(expected, Omnibox.Resolve(input, T));
+
+    [Fact]
+    public void BlankIsNull() => Assert.Null(Omnibox.Resolve("   ", T));
+
+    [Fact]
+    public void WindowsPathBecomesFileUrl() =>
+        Assert.Equal("file:///C:/Users/x/a.html", Omnibox.Resolve(@"C:\Users\x\a.html", T));
+
+    [Theory]
+    [InlineData("https://halcyon.local/newtab.html", "")]
+    [InlineData("https://halcyon.local/history.html?q=x", "halcyon://history")]
+    [InlineData("https://example.com/", "https://example.com/")]
+    [InlineData("https://halcyon.local/reader.html?url=https%3A%2F%2Fnews.test%2Fa%3Fb%3D1", "https://news.test/a?b=1")]
+    [InlineData("https://halcyon.local/reader.html?url=javascript%3Aalert(1)", "halcyon://reader")]
+    public void Display(string url, string expected) => Assert.Equal(expected, Omnibox.Display(url));
+
+    [Theory]
+    [InlineData("https://halcyon.local/settings.html", "settings")]
+    [InlineData("https://halcyon.local/reader.html?url=https%3A%2F%2Fa.test", "reader")]
+    [InlineData("https://halcyon.local/aero.css", null)]
+    [InlineData("https://halcyon.local/unknown.html", null)]
+    [InlineData("https://example.com/settings.html", null)]
+    [InlineData(null, null)]
+    public void PageName(string? url, string? expected) => Assert.Equal(expected, InternalPages.PageName(url));
+}
+
+public class FilterEngineTests
+{
+    private static FilterEngine Engine(params string[] rules)
+    {
+        var e = new FilterEngine();
+        e.Load(rules);
+        return e;
+    }
+
+    [Fact]
+    public void BlocksDomainAndSubdomains()
+    {
+        var e = Engine("||ads.example^");
+        Assert.True(e.ShouldBlock("https://ads.example/x.js", "news.test"));
+        Assert.True(e.ShouldBlock("https://cdn.ads.example/x.js", "news.test"));
+        Assert.False(e.ShouldBlock("https://notads.example/x.js", "news.test"));
+        Assert.False(e.ShouldBlock("https://example/x.js", "news.test"));
+    }
+
+    [Fact]
+    public void ExceptionsWin()
+    {
+        var e = Engine("||tracker.test^", "@@||ok.tracker.test^");
+        Assert.True(e.ShouldBlock("https://a.tracker.test/", "x.test"));
+        Assert.False(e.ShouldBlock("https://ok.tracker.test/pixel", "x.test"));
+    }
+
+    [Fact]
+    public void PathPrefixRules()
+    {
+        var e = Engine("||site.test/ads/");
+        Assert.True(e.ShouldBlock("https://site.test/ads/banner.png", "other.test"));
+        Assert.False(e.ShouldBlock("https://site.test/news/", "other.test"));
+    }
+
+    [Fact]
+    public void MidPathWildcardIsSkippedNotWidened()
+    {
+        // Real EasyPrivacy rule: blocks one tracking pixel. Truncating it at '*' used to block the whole host
+        // (all googleusercontent.com images, incl. Google profile pictures).
+        var e = Engine("||googleusercontent.com/*/wf/open?upn=$image", "||cdn.test/a^b");
+        Assert.False(e.ShouldBlock("https://lh3.googleusercontent.com/a/ACg8oc=s128", "www.google.com"));
+        Assert.False(e.ShouldBlock("https://cdn.test/a/b", "x.test"));
+        Assert.Equal(0, e.NetworkRuleCount);
+    }
+
+    [Fact]
+    public void TrailingWildcardAndQueryPrefixes()
+    {
+        var e = Engine("||site.test/ads/*", "||track.test/p?id=");
+        Assert.True(e.ShouldBlock("https://site.test/ads/x.js", "o.test"));
+        Assert.False(e.ShouldBlock("https://site.test/news/", "o.test"));
+        Assert.True(e.ShouldBlock("https://track.test/p?id=42", "o.test"));   // query is part of the match
+        Assert.False(e.ShouldBlock("https://track.test/p?other=1", "o.test"));
+    }
+
+    [Fact]
+    public void ThirdPartyOnly()
+    {
+        var e = Engine("||cdn.widgets.test^$third-party");
+        Assert.True(e.ShouldBlock("https://cdn.widgets.test/w.js", "blog.test"));
+        Assert.False(e.ShouldBlock("https://cdn.widgets.test/w.js", "www.widgets.test"));
+    }
+
+    [Fact]
+    public void SkipsUnsupportedSyntax()
+    {
+        var e = Engine("||a.test^$domain=b.test", "/banner/*/ad.", "||*.wild.test^", "! comment", "[Adblock Plus 2.0]", "||c.test^$popup");
+        Assert.Equal(0, e.NetworkRuleCount);
+    }
+
+    [Fact]
+    public void HostsFileLines()
+    {
+        var e = Engine("0.0.0.0 bad.test", "127.0.0.1 localhost", "# comment");
+        Assert.True(e.ShouldBlock("http://bad.test/", null));
+        Assert.Equal(1, e.NetworkRuleCount);
+    }
+
+    [Fact]
+    public void NonHttpIgnored() => Assert.False(Engine("||x.test^").ShouldBlock("data:text/plain,x.test", null));
+
+    [Fact]
+    public void Cosmetic()
+    {
+        var e = Engine("##.ad-banner", "news.test##.sponsored", "shop.test#@#.ad-banner", "##+js(foo)", "x.test#?#div:has-text(Ad)");
+        Assert.Contains(".ad-banner", e.CosmeticCss("blog.test"));
+        Assert.DoesNotContain(".sponsored", e.CosmeticCss("blog.test"));
+        Assert.Contains(".sponsored", e.CosmeticCss("www.news.test"));
+        Assert.Equal("", e.CosmeticCss("shop.test"));
+    }
+
+    [Theory]
+    [InlineData("a.example.com", "b.example.com", true)]
+    [InlineData("example.com", "www.example.com", true)]
+    [InlineData("a.co.uk", "b.co.uk", false)]
+    [InlineData("x.com", "y.com", false)]
+    public void SameSite(string a, string b, bool expected) => Assert.Equal(expected, FilterEngine.SameSite(a, b));
+}
+
+public class DataTests : IDisposable
+{
+    private readonly HalcyonDatabase _db = new(":memory:");
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void BookmarksAddFindRemove()
+    {
+        var id = _db.Bookmarks.Add("https://a.test/", "A");
+        Assert.Equal(id, _db.Bookmarks.Add("https://a.test/", "A again")); // no duplicates
+        _db.Bookmarks.Add("https://b.test/", "B");
+        Assert.Equal(["A", "B"], _db.Bookmarks.All().Select(b => b.Title));
+        _db.Bookmarks.Remove(id);
+        Assert.Null(_db.Bookmarks.Find("https://a.test/"));
+    }
+
+    [Fact]
+    public void HistoryMergesRecentRevisitsAndSuggests()
+    {
+        _db.History.AddVisit("https://a.test/", "Alpha");
+        _db.History.AddVisit("https://a.test/", "");
+        _db.History.AddVisit("https://b.test/", "Beta 100%");
+        Assert.Equal(2, _db.History.Recent().Count);
+        Assert.Equal("Alpha", _db.History.Recent().Single(h => h.Url == "https://a.test/").Title);
+        Assert.Single(_db.History.Suggest("beta", 5));
+        Assert.Single(_db.History.Suggest("100%", 5));     // % is literal, not a wildcard
+        Assert.Empty(_db.History.Suggest("_", 5));
+        Assert.Single(_db.History.Recent("alpha"));
+    }
+
+    [Fact]
+    public void Downloads()
+    {
+        var id = _db.Downloads.Add("https://a.test/f.zip", @"C:\f.zip", 10);
+        _db.Downloads.Update(id, "Completed", 10);
+        Assert.Equal("Completed", _db.Downloads.All().Single().State);
+        _db.Downloads.ClearFinished();
+        Assert.Empty(_db.Downloads.All());
+    }
+}

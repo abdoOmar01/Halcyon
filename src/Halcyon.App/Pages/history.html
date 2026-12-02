@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History</title>
+<link rel="stylesheet" href="aero.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div class="orb" id="icon"></div>
+    <h1>History</h1>
+    <span class="spacer"></span>
+    <button class="btn danger" id="clear">Clear history</button>
+  </div>
+  <input class="pill-input" id="q" placeholder="Search history" aria-label="Search history" autofocus>
+  <div class="glass" style="margin-top:16px">
+    <div id="list"></div>
+    <div class="empty" id="empty" hidden>No history yet — go explore!</div>
+    <div style="text-align:center;padding:0 0 14px" id="moreBox" hidden><button class="btn" id="more">Show more</button></div>
+  </div>
+</main>
+<script src="halcyon.js"></script>
+<script>
+  document.getElementById('icon').innerHTML = halcyon.icons.clock;
+  const PAGE = 150;
+  let offset = 0, query = '', lastDay = null;
+  const list = document.getElementById('list');
+
+  function render(items, append) {
+    if (!append) { list.innerHTML = ''; lastDay = null; }
+    let html = '';
+    for (const h of items) {
+      const day = halcyon.dayLabel(h.visited);
+      if (day !== lastDay) {
+        if (lastDay !== null) html += '</ul>';
+        html += `<div class="group-title">${halcyon.esc(day)}</div><ul class="list">`;
+        lastDay = day;
+      }
+      html += `<li class="row" data-id="${h.id}">
+        <span class="meta" style="width:64px">${halcyon.time(h.visited)}</span>
+        <div class="orb" style="--h:${halcyon.hue(h.url)}">${halcyon.esc(halcyon.initial(h.title, h.url))}</div>
+        <div class="main"><a class="title" href="${halcyon.esc(h.url)}">${halcyon.esc(h.title || h.url)}</a>
+          <span class="sub">${halcyon.esc(halcyon.host(h.url))}</span></div>
+        <div class="actions"><button class="btn icon-btn" data-del="${h.id}" title="Remove from history">${halcyon.icons.trash}</button></div>
+      </li>`;
+    }
+    if (lastDay !== null) html += '</ul>';
+    list.insertAdjacentHTML('beforeend', html);
+    document.getElementById('empty').hidden = offset > 0 || items.length > 0;
+    document.getElementById('moreBox').hidden = items.length < PAGE;
+  }
+
+  async function load(append = false) {
+    if (!append) offset = 0;
+    const items = await halcyon.call('history.list', { q: query, limit: PAGE, offset });
+    render(items, append);
+    offset += items.length;
+  }
+
+  document.getElementById('q').addEventListener('input', halcyon.debounce((e) => { query = e.target.value; load(); }, 180));
+  document.getElementById('more').addEventListener('click', () => load(true));
+  document.getElementById('clear').addEventListener('click', async () => {
+    if (!confirm('Clear all browsing history?')) return;
+    await halcyon.call('history.clear');
+    load();
+  });
+  list.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (!del) return;
+    await halcyon.call('history.delete', { id: Number(del.dataset.del) });
+    del.closest('.row').remove();
+  });
+  load();
+</script>
+</body>
+</html>

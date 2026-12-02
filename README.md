@@ -1,0 +1,147 @@
+# Halcyon
+
+*Formerly called Surf, renamed because suckless already makes a browser by that name. Existing Surf data is moved over on first launch, and `surf://` addresses still work.*
+
+A small, fast web browser for Windows with a **Frutiger Aero** look: glossy glass, sky and aqua gradients, soft glows and bubbles.
+
+- **Engine:** Microsoft Edge WebView2 (Chromium). It's already part of Windows 11, so Halcyon itself is about 5 MB.
+- **UI:** WPF on .NET 10, with a custom glass title bar (DWM Acrylic) and tabs in the title bar.
+- **Themes:** Sky, Aqua, Amethyst and Night, switchable live.
+
+## Features
+
+- Tabs in the title bar that shrink to fit, middle-click to close, Ctrl+Tab / Ctrl+1…9, reopen closed tab, popups open as real tabs (so `window.opener` / OAuth flows work)
+- Drag to reorder: tabs along the strip, or cards in the Tab Overview; the others slide aside as you go (`Controls/TabDragReorder.cs`)
+- Pinned tabs (right-click → Pin tab): kept first, shown as small icon-only tabs (with a pin badge in the Tab Overview), and remembered across restarts
+- Two tab layouts (Settings → Tab layout):
+  - **Classic:** tab strip in the title bar.
+  - **Compact:** a single top bar. The Halcyon orb (or Ctrl+Shift+A) opens the **Tab Overview**: every tab as a glass card with a page snapshot. Clicking a card zooms it to fill the window.
+- Omnibox: tells URLs from searches, suggests from history and bookmarks, Ctrl+Enter for `www.….com`, Alt+Enter for a new tab
+- Search suggestions from your search engine (Google, Bing, DuckDuckGo or Brave; Startpage has none) in the address bar and the New Tab search box. What you type is sent to the engine, so there's a switch for it in Settings.
+- On the New Tab page the toolbar's address box steps aside: the page's own search box takes over (Ctrl+L focuses it), and the empty bar still drags the window.
+- Icons on every menu item: the main menu, tab and bookmark menus, the text-box menus, and the page right-click menu (`WebUi.IconFor` maps the engine's item names; set `HALCYON_MENU_LOG` to a file path to list them)
+- Sound effects, soft and short (peak about −18 dBFS), synthesized in code (`Halcyon.Core/SoundSynth.cs`) rather than shipped as files: a pop for each bubble on the New Tab page (Web Audio in the page, pitched by bubble size), a chime when a download finishes, a swish as the Tab Overview opens and closes, and a tick when you close a tab (not when a page closes itself). Off switch in Settings → Look & feel. Set `HALCYON_SOUND_LOG` to a file path to log each one played.
+- Bookmarks with a bookmarks bar (Ctrl+D), history page (Ctrl+H), both stored in SQLite
+- **Password vault**, Halcyon's own instead of the engine's hidden store:
+  - One encrypted file (`vault.hcv`: AES-256-GCM, key from your master password via PBKDF2-SHA256, 600k rounds). Sites and usernames are encrypted too. There's no recovery: forget the master password and the vault is gone.
+  - Signing in to a site offers to save or update the login from a **key button** in the address bar, with "Never for this site". Private windows never save.
+  - With one login for a site it fills by itself (switchable); with several, the key button lists them. Logins fill only on their own site (same host, `www.` or not, and port; an http login may be used on https, never the reverse).
+  - Sign-up and change-password forms get "Use a strong password" instead.
+  - `halcyon://passwords` (☰ → Passwords): search, show, copy (the clipboard is cleared after 30 s), edit, delete, a generator, options, change master password.
+  - **Import** CSV exports from Chrome, Edge, Brave, Firefox or Bitwarden. **Export** a CSV every password manager imports; it asks for the master password again and warns that the file isn't encrypted.
+  - Passwords the engine saved before the vault existed are brought over when you create it (`Halcyon.Core/EdgeLoginImport.cs`).
+  - Websites can only report their own login forms. Nothing secret is ever sent to a page, except filling the login's own site after you choose it (or by itself, when there's exactly one).
+  - For testing, `HALCYON_VAULT_PATH` points the vault at another file.
+- Ad and tracker blocking: EasyList + EasyPrivacy, refreshed weekly, plus element hiding and a per-site on/off shield
+- Downloads: Halcyon's own glass flyout and downloads page (Ctrl+J), with pause, resume, cancel, open and show-in-folder
+- Settings page: theme, search engine, home page, session restore, tab sleeping, download folder, clear data
+- Light on memory:
+  - restored tabs load only when you open them
+  - background tabs go to sleep after N minutes (`TrySuspendAsync`)
+  - one shared browser process
+- Back/forward history per tab survives restarts and Ctrl+Shift+T (WebView2 can't restore history, so Halcyon keeps its own copy: `Halcyon.Core/TabHistory.cs`, unit-tested). While Halcyon runs, Back/Forward use the browser's own history. After a restart, stepping past it loads the remembered page and trims the browser's list to match.
+- Multiple windows (Ctrl+N). Every window is saved a couple of seconds after any change, so a crash or power cut loses almost nothing; windows reopen where they were, maximized or not.
+- Private windows (Ctrl+Shift+N): a deep violet window with an in-memory profile. Nothing goes to history, the session, the favicon cache or the downloads list, and its cookies and site data vanish when the last private window closes.
+- Single instance: launching `Halcyon.exe <url>` opens a tab in the window you used last
+- Tab icons: site icons are remembered (`%LOCALAPPDATA%\Halcyon\Favicons`), so restored tabs show them before loading; Halcyon's own pages get glossy orb icons that follow the theme
+
+## Aero on websites
+
+Halcyon doesn't restyle websites' own designs, because overriding their CSS breaks pages. Instead it takes over everything the *browser* draws:
+
+- **Glass popups:** alert/confirm/prompt, "leave this page?", HTTP sign-in, and permission prompts (camera, mic, location…) are Halcyon's own glass dialogs (`Controls/AeroDialog`). Remembered permissions are listed in Settings and can be reset there.
+- **Right-click menu:** rebuilt as a glass WPF menu from the engine's items (`Browser/WebUi.cs`), with "Open link in new tab".
+- **Find bar:** Ctrl+F / F3 opens a glass find bar, using the WebView2 Find API with Edge's own find UI suppressed.
+- **Site info:** the padlock opens a glass flyout:
+  - whether the connection is secure, with the certificate's subject, issuer, expiry and protocol (from Chromium's security state over CDP)
+  - the site's ad-block switch and its cookie count
+  - the permissions you've given or refused it, each with a reset
+  - **Clear site data:** cookies, storage, cache and service workers for that site, then a reload
+- **Link status:** hovering a link shows its address in a small glass pill at the bottom of the page instead of Edge's grey box. It moves to the other corner if the pointer is in the way.
+- **Error pages:** "can't reach this site" pages are Aero (`Browser/ErrorPage.cs`). They're written into the failed document, so the address bar keeps the real URL and Back/Reload behave normally.
+- **Aero touches:** glossy scrollbars, plus theme-coloured checkboxes, sliders and selection (`Services/WebAppearance.cs`). These sit in a CSS `@layer`, so any site that styles them itself keeps its own look. You can turn them off in Settings.
+- **Dark mode follows the theme:** sites that support `prefers-color-scheme` render dark under Night and light otherwise, or follow Windows if you choose that.
+- **Reader view (F9 or the book icon):** articles are extracted with Mozilla's Readability (Apache-2.0, `Pages/vendor`) and re-rendered fully in Aero at `halcyon://reader`. The article HTML is sanitized, then shown in a sandboxed iframe that can't run scripts, under a strict CSP.
+
+## Build and run
+
+Requires the .NET 10 SDK and the WebView2 Runtime (preinstalled on Windows 11).
+
+```powershell
+dotnet build
+dotnet test                       # core logic: omnibox, filter engine, storage
+dotnet run --project src/Halcyon.App
+```
+
+### Release builds
+
+```powershell
+# ~5 MB exe; needs the .NET 10 Desktop Runtime on the target machine
+dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=false -o publish
+
+# ~65 MB compressed single exe; no .NET install needed
+dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -o publish
+```
+
+> Use `-p:SelfContained=…` and not `--self-contained false`: with this project the CLI flag still produced a self-contained build.
+
+User data lives in `%LOCALAPPDATA%\Halcyon`: `settings.json`, `session.json`, `halcyon.db`, the filter-list cache and the WebView2 profile.
+
+## Layout
+
+```
+design/            tokens.json (palette, radii, gloss) + icon, shared with the future Android app
+src/Halcyon.Core/     UI-free logic: Omnibox, FilterEngine, SQLite repos, Settings  (unit-tested)
+src/Halcyon.App/
+  Themes/          Aero.xaml (control templates, icons) + Sky/Aqua/Amethyst/Night palettes
+  Browser/         BrowserTab (one WebView2 per tab), PageBridge (RPC for internal pages)
+  Services/        AdBlocker, DownloadManager, ThemeManager, SingleInstance
+  Interop/Dwm.cs   Acrylic backdrop, rounded corners, maximized-inset fix
+  Pages/           halcyon://newtab, history, bookmarks, downloads, settings (HTML/CSS/JS)
+  Filters/         starter.txt: a tiny built-in list used until EasyList downloads
+tests/Halcyon.Core.Tests/
+```
+
+**Internal pages** are plain HTML served from `https://halcyon.local/` by Halcyon itself (`BrowserTab.InternalFileResponse`, `Cache-Control: no-store`, confined to `Pages/`), so an update never leaves stale scripts in the HTTP cache. They talk to the host through `halcyon.call(type, args)` in `Pages/halcyon.js`, and only messages from that origin are accepted. Web pages can't navigate into them.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+T / Ctrl+W / Ctrl+Shift+T | New tab / close tab / reopen closed tab |
+| Ctrl+N / Ctrl+Shift+N | New window / new private window |
+| Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1…9 | Switch tabs |
+| Ctrl+L, Alt+D, F6 | Focus the address bar |
+| Alt+← / Alt+→, Alt+Home | Back / forward, home |
+| F5, Ctrl+R / Ctrl+F5 | Reload / reload without cache |
+| Ctrl+D, Ctrl+H, Ctrl+J, Ctrl+Shift+O | Bookmark, history, downloads, bookmarks |
+| Ctrl+F / F3, F9 | Find in page, reader view |
+| Ctrl+Shift+A | Tab Overview (arrows, Enter to open, Delete to close, Esc to go back) |
+| Ctrl+P, Ctrl +/−/0, F12 | Print, zoom, dev tools |
+
+## Debugging the blocker
+
+Set `HALCYON_BLOCK_LOG=C:\path\blocked.tsv` before starting Halcyon to log every blocked request.
+
+Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
+
+## Porting to Android (plan)
+
+Kotlin + Jetpack Compose + `android.webkit.WebView`. Things that carry over:
+
+- `design/tokens.json` becomes the Compose theme.
+- The `Pages/` HTML can be reused as-is; only the transport in `halcyon.js` needs to change.
+- The filter-list format and `FilterEngine` logic (a port of a ~250-line class).
+- On Android, `shouldInterceptRequest` replaces `WebResourceRequested`.
+
+## Known gaps / next steps
+
+- A tab opened only to download a file stays blank (Chrome closes it).
+- The custom maximize button doesn't show the Windows 11 Snap Layouts flyout on hover.
+- The blocker handles only `||host^`-style rules, exceptions, `$third-party` and simple element hiding. Wildcard paths, regexes, `$domain=` and scriptlets are skipped.
+- No extensions or sync yet.
+- Tabs can't be dragged out into a new window, or between windows.
+
+## Licence
+
+Halcyon is free software under the [Mozilla Public License 2.0](LICENSE): you can use, change and share it, and if you ship a changed version, your changes to Halcyon's files must stay open under the same licence. The components it uses are listed, with their licences, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
