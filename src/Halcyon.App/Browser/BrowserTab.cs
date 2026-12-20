@@ -176,19 +176,20 @@ internal sealed partial class BrowserTab : ObservableObject
     {
         if (_initialized || View is null) return;
         if (View.CoreWebView2 is null) await StartEngineAsync(View, IsPrivate);
+        if (View?.CoreWebView2 is not { } core) return; // the tab was closed while its engine started
         _initialized = true;
         PerfLog.Stage(this, "view");
-        Configure(View.CoreWebView2);
+        Configure(core);
         if (_prepared is { } p)
         {
             // A spare view: its scripts are in already. Only the appearance can have changed since (theme, settings).
             _prepared = null;
             _aeroScriptId = p.AppearanceId;
-            if (p.Appearance == WebAppearance.Script()) View.CoreWebView2.Profile.PreferredColorScheme = WebAppearance.ColorScheme;
+            if (p.Appearance == WebAppearance.Script()) core.Profile.PreferredColorScheme = WebAppearance.ColorScheme;
             else await RefreshAppearanceAsync();
         }
         // Both before the first page, and at the same time rather than one after the other.
-        else await Task.WhenAll(View.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript), RefreshAppearanceAsync());
+        else await Task.WhenAll(core.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript), RefreshAppearanceAsync());
         PerfLog.Stage(this, "scripts");
         if (navigate && _pendingUrl is not null) Navigate(_pendingUrl);
         _pendingUrl = null;
