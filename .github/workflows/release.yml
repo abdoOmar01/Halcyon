@@ -1,0 +1,74 @@
+name: Release
+
+# Push a tag like v0.2.0 to build both downloads and publish them as a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build a release for, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version from tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+.*)$') { throw "Tag '$env:TAG' isn't like v1.2.3" }
+          "VERSION=$($Matches[1])" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test -c Release
+
+      # Use -p:SelfContained=..., not --self-contained: with this project the CLI flag still gave a self-contained build.
+      - name: Publish
+        shell: pwsh
+        run: |
+          $builds = @(
+            @{ Name = "Halcyon-$env:VERSION-win-x64";       SelfContained = 'true'  },
+            @{ Name = "Halcyon-$env:VERSION-win-x64-small"; SelfContained = 'false' }
+          )
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($b in $builds) {
+            $out = "publish/$($b.Name)"
+            dotnet publish src/Halcyon.App -c Release -r win-x64 "-p:SelfContained=$($b.SelfContained)" "-p:Version=$env:VERSION" -o $out
+            if ($LASTEXITCODE) { throw "publish failed: $($b.Name)" }
+            Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $out
+            foreach ($need in 'Halcyon.exe', 'Pages', 'Filters') {
+              if (-not (Test-Path "$out/$need")) { throw "$($b.Name) is missing $need" }
+            }
+            Compress-Archive -Path $out -DestinationPath "dist/$($b.Name).zip"
+          }
+          Get-ChildItem dist | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+
+      - name: Create release
+        shell: pwsh
+        run: |
+          $notes = @"
+          ## Download
+
+          | File | Use it if |
+          |---|---|
+          | **Halcyon-$env:VERSION-win-x64.zip** | You're not sure. Runs on any 64-bit Windows 10/11, nothing else to install. |
+          | Halcyon-$env:VERSION-win-x64-small.zip | You already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Much smaller. |
+
+          Unzip anywhere and run ``Halcyon.exe``. The build isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
+          "@
+          gh release create $env:TAG dist/*.zip --title "Halcyon $env:VERSION" --notes $notes --generate-notes --verify-tag
