@@ -15,6 +15,13 @@ namespace Halcyon.App.Controls;
 /// </summary>
 internal sealed class TabDragReorder
 {
+    /// <summary>How long the other items take to glide to their new places while you drag.</summary>
+    private static readonly Duration MakeRoom = TimeSpan.FromMilliseconds(220);
+    /// <summary>How long the dropped item takes to settle into its slot.</summary>
+    private static readonly Duration Settle = TimeSpan.FromMilliseconds(260);
+    /// <summary>Fast at first, then a long soft finish (ease-out quint): smooth without overshooting.</summary>
+    private static readonly IEasingFunction Smooth = new PowerEase { Power = 5, EasingMode = EasingMode.EaseOut };
+
     private readonly ItemsControl _list;
     private readonly Func<BrowserTab, int, bool> _move;
     private readonly bool _horizontalOnly;
@@ -70,11 +77,20 @@ internal sealed class TabDragReorder
             var d = (Home(tc) + new Vector(tc.ActualWidth / 2, tc.ActualHeight / 2) - centre).LengthSquared;
             if (d < best) { best = d; nearest = t; }
         }
-        if (nearest is not null && nearest != _tab && _move(_tab, IndexOf(nearest)))
+        if (nearest is not null && nearest != _tab)
         {
-            _list.UpdateLayout();
-            if (Container(_tab) is not { } moved) return;
-            c = moved;
+            // Where everything else is on screen right now (including any glide still under way)...
+            var before = new Dictionary<FrameworkElement, Point>();
+            foreach (var item in _list.Items)
+                if (item is BrowserTab t && t != _tab && Container(t) is { } tc) before[tc] = Shown(tc);
+            if (_move(_tab, IndexOf(nearest)))
+            {
+                _list.UpdateLayout();
+                // ...so each one can glide from there to its new place, instead of jumping.
+                foreach (var (tc, was) in before) GlideFrom(tc, was);
+                if (Container(_tab) is not { } moved) return;
+                c = moved;
+            }
         }
 
         var home = Home(c);
@@ -97,18 +113,33 @@ internal sealed class TabDragReorder
     {
         if (_tab is not null && Container(_tab) is { } c && c.RenderTransform is TranslateTransform t && (t.X != 0 || t.Y != 0))
         {
-            // Glide into the slot instead of jumping.
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            // Glide into the slot instead of jumping, staying above the others until it lands.
             var settle = new TranslateTransform(t.X, t.Y);
             c.RenderTransform = settle;
-            settle.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
-            settle.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease });
-            Panel.SetZIndex(c, 0);
+            var x = new DoubleAnimation(0, Settle) { EasingFunction = Smooth };
+            x.Completed += (_, _) => { if (c.RenderTransform == settle) Panel.SetZIndex(c, 0); };
+            settle.BeginAnimation(TranslateTransform.XProperty, x);
+            settle.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Settle) { EasingFunction = Smooth });
         }
+        else if (_tab is not null && Container(_tab) is { } still) Panel.SetZIndex(still, 0);
         var wasDragging = _dragging;
         _dragging = false;
         _tab = null;
         if (wasDragging && _list.IsMouseCaptured) _list.ReleaseMouseCapture();
+    }
+
+    /// <summary>Where the item is drawn right now: its slot plus any offset or glide in progress.</summary>
+    private Point Shown(FrameworkElement c) => c.TranslatePoint(new Point(0, 0), _list);
+
+    /// <summary>The item just got a new slot: start it where it was drawn and let it glide home.</summary>
+    private void GlideFrom(FrameworkElement c, Point wasShown)
+    {
+        var offset = wasShown - Home(c);
+        if (Math.Abs(offset.X) < 0.5 && Math.Abs(offset.Y) < 0.5) return;
+        var glide = new TranslateTransform(offset.X, offset.Y);
+        c.RenderTransform = glide; // replaces any earlier glide, picking up from where it had got to
+        glide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, MakeRoom) { EasingFunction = Smooth });
+        glide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, MakeRoom) { EasingFunction = Smooth });
     }
 
     /// <summary>Where the item sits in the list without any drag offset.</summary>

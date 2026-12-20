@@ -78,6 +78,14 @@ public partial class TabOverview : UserControl
     private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (!IsOpen) return;
+        // A tab moved (dragging a card): move just that card. Rebuilding the list would replace every card on
+        // screen, so the others would jump to their new places instead of gliding there.
+        if (e.Action == NotifyCollectionChangedAction.Move && Cards.ItemsSource is ObservableCollection<object> items
+            && e.OldStartingIndex is >= 0 and var from && from < items.Count - 1 && e.NewStartingIndex is >= 0 and var to && to < items.Count - 1)
+        {
+            items.Move(from, to);
+            return;
+        }
         var keep = Cards.SelectedItem;
         Refresh();
         Cards.SelectedItem = keep is BrowserTab t && _tabs!.Contains(t) ? t : _tabs!.FirstOrDefault(x => x.IsSelected);
@@ -87,7 +95,7 @@ public partial class TabOverview : UserControl
     private void Refresh()
     {
         if (_tabs is null) return;
-        Cards.ItemsSource = _tabs.Cast<object>().Append(NewTabCard.Instance).ToList();
+        Cards.ItemsSource = new ObservableCollection<object>(_tabs.Cast<object>().Append(NewTabCard.Instance));
         Header.Text = _tabs.Count == 1 ? "1 tab" : $"{_tabs.Count} tabs";
     }
 
