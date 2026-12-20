@@ -49,8 +49,10 @@ const halcyon = (() => {
     if (!t.private) try { localStorage.setItem('halcyon.theme', name); } catch {}
   }
 
-  // Avoid a flash of the wrong palette: use the last theme immediately, then confirm with the host.
-  try { document.documentElement.dataset.theme = localStorage.getItem('halcyon.theme') || 'sky'; } catch {}
+  // The host writes the theme into <html> as it serves the page. Without it (an old copy), use the last theme seen,
+  // then confirm with the host.
+  if (!document.documentElement.dataset.theme)
+    try { document.documentElement.dataset.theme = localStorage.getItem('halcyon.theme') || 'sky'; } catch {}
   on('theme', applyTheme);
   call('theme').then(applyTheme).catch(() => {});
 

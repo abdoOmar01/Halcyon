@@ -223,7 +223,7 @@ internal static class VaultService
     /// </summary>
     public const string PageScript = """
         (() => {
-          if (!/^https?:$/.test(location.protocol) || location.hostname === 'halcyon.local' || window.top !== window) return;
+          if (!/^https?:$/.test(location.protocol) || window.top !== window) return;
           if (window.__halcyonVault) return;
           Object.defineProperty(window, '__halcyonVault', { value: true });
           const send = (m) => { try { window.chrome.webview.postMessage(Object.assign({ halcyon: 'vault' }, m)); } catch {} };

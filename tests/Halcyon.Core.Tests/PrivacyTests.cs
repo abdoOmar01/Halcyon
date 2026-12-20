@@ -12,7 +12,7 @@ public class PrivacyTests
     [InlineData("http://203.0.113.9/", HttpsDecision.Upgrade)]
     [InlineData("http://example.com:8080/", HttpsDecision.Warn)]
     [InlineData("https://example.com/", HttpsDecision.Allow)]
-    [InlineData("https://halcyon.local/settings.html", HttpsDecision.Allow)]
+    [InlineData("halcyon://settings/", HttpsDecision.Allow)]
     [InlineData("ftp://example.com/", HttpsDecision.Allow)]
     [InlineData("about:blank", HttpsDecision.Allow)]
     [InlineData("not a url", HttpsDecision.Allow)]

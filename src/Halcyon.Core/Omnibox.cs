@@ -68,21 +68,32 @@ public static partial class Omnibox
     }
 }
 
-/// <summary>Maps friendly halcyon:// addresses to the virtual host that serves the bundled HTML pages.</summary>
+/// <summary>
+/// Halcyon's own pages live on their own <c>halcyon:</c> scheme, one origin per page like Chrome's chrome://settings/:
+/// <c>halcyon://settings/</c>. The engine never treats them as websites, so SmartScreen, extensions and ad-block
+/// styles leave them alone. The address bar shows them without the trailing slash.
+/// </summary>
 public static class InternalPages
 {
-    public const string Host = "halcyon.local";
-    public const string Origin = "https://" + Host + "/";
+    public const string Scheme = "halcyon";
+    public const string Prefix = Scheme + "://";
+    /// <summary>Where the pages used to be served (until 0.1.0). Stored addresses are moved over by <see cref="FromLegacy"/>.</summary>
+    public const string LegacyOrigin = "https://halcyon.local/";
     public const string NewTabDisplay = "halcyon://newtab";
     public static readonly string[] Names = ["newtab", "history", "bookmarks", "downloads", "settings", "reader", "passwords"];
 
-    public static string Url(string name) => $"{Origin}{name}.html";
+    public static string Url(string name) => $"{Prefix}{name}/";
 
     public static bool TryMap(string input, out string url)
     {
         url = "";
+        if (input.StartsWith(LegacyOrigin, StringComparison.OrdinalIgnoreCase))
+        {
+            url = FromLegacy(input);
+            return url != input;
+        }
         // surf:// is the name this browser had before; old habits and bookmarks keep working.
-        var prefix = new[] { "halcyon://", "surf://" }.FirstOrDefault(x => input.StartsWith(x, StringComparison.OrdinalIgnoreCase));
+        var prefix = new[] { Prefix, "surf://" }.FirstOrDefault(x => input.StartsWith(x, StringComparison.OrdinalIgnoreCase));
         if (prefix is null) return false;
         var rest = input[prefix.Length..];
         // A section of the page (halcyon://settings#data): letters, digits, - and _ only.
@@ -102,17 +113,13 @@ public static class InternalPages
     public static bool TryUnmap(string url, out string display)
     {
         display = "";
-        if (!url.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)) return false;
-        var path = url[Origin.Length..];
-        var query = "";
-        var cut = path.IndexOfAny(['?', '#']);
-        if (cut >= 0) { query = path[cut..]; path = path[..cut]; }
-        if (!path.EndsWith(".html")) return false;
-        display = "halcyon://" + path[..^5];
+        if (!IsInternal(url)) return false;
+        var (host, path, query) = Split(url);
+        display = Prefix + host;
         if (query.IndexOf('#') is >= 0 and var h && h < query.Length - 1 && TryMap(display + query[h..], out _)) display += query[h..]; // keep the section
 
         // Reader view shows the article's own address, like other browsers.
-        if (path == "reader.html" && query.StartsWith("?url=", StringComparison.Ordinal))
+        if (host == "reader" && path is ("" or "/") && query.StartsWith("?url=", StringComparison.Ordinal))
         {
             var source = Uri.UnescapeDataString(query[5..].Split('&', '#')[0]);
             if (source.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -121,18 +128,40 @@ public static class InternalPages
         return true;
     }
 
-    /// <summary>"settings" for https://halcyon.local/settings.html?x — or null if this isn't a known internal page.</summary>
+    /// <summary>"settings" for halcyon://settings/?x, or null if this isn't one of the pages (a file such as halcyon://settings/aero.css isn't).</summary>
     public static string? PageName(string? url)
     {
         if (!IsInternal(url)) return null;
-        var path = url![Origin.Length..];
-        var cut = path.IndexOfAny(['?', '#']);
-        if (cut >= 0) path = path[..cut];
-        if (!path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return null;
-        var name = path[..^5].ToLowerInvariant();
-        return Names.Contains(name) ? name : null;
+        var (host, path, _) = Split(url!);
+        return path is ("" or "/") && Names.Contains(host) ? host : null;
     }
 
     public static bool IsInternal(string? url) =>
-        url is not null && url.StartsWith(Origin, StringComparison.OrdinalIgnoreCase);
+        url is not null && url.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// An address from before the halcyon: scheme (https://halcyon.local/settings.html?x#y) as it is now
+    /// (halcyon://settings/?x#y). Anything else comes back unchanged.
+    /// </summary>
+    public static string FromLegacy(string url)
+    {
+        if (!url.StartsWith(LegacyOrigin, StringComparison.OrdinalIgnoreCase)) return url;
+        var path = url[LegacyOrigin.Length..];
+        var cut = path.IndexOfAny(['?', '#']);
+        var (file, rest) = cut >= 0 ? (path[..cut], path[cut..]) : (path, "");
+        if (!file.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return url;
+        var name = file[..^5].ToLowerInvariant();
+        return Names.Contains(name) ? Url(name) + rest : url;
+    }
+
+    /// <summary>halcyon://host/path?query#fragment → (host lower-cased, "/path", "?query#fragment").</summary>
+    private static (string Host, string Path, string Query) Split(string url)
+    {
+        var rest = url[Prefix.Length..];
+        var end = rest.IndexOfAny(['/', '?', '#']);
+        var host = (end < 0 ? rest : rest[..end]).ToLowerInvariant();
+        rest = end < 0 ? "" : rest[end..];
+        var q = rest.IndexOfAny(['?', '#']);
+        return q < 0 ? (host, rest, "") : (host, rest[..q], rest[q..]);
+    }
 }

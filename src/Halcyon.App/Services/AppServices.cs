@@ -22,13 +22,30 @@ internal static class AppServices
         Directory.CreateDirectory(AppPaths.Root);
         Settings = new SettingsStore();
         Db = new HalcyonDatabase(AppPaths.Database);
+        if (Settings.Current.DataVersion < InternalUrlMigration.Version)
+        {
+            InternalUrlMigration.Run(Db, AppPaths.SessionFile);
+            Settings.Update(s =>
+            {
+                s.HomePage = InternalPages.FromLegacy(s.HomePage);
+                s.DataVersion = InternalUrlMigration.Version;
+            });
+        }
         AdBlock = new AdBlocker(Settings);
         Downloads = new DownloadManager(Db, Settings);
     }
 
     public static async Task InitWebAsync()
     {
-        var options = new CoreWebView2EnvironmentOptions
+        // Halcyon's own pages: halcyon://settings/ and so on, answered by BrowserTab.OnWebResourceRequested. A scheme of their
+        // own rather than an https host, so the engine never treats them as websites (no SmartScreen lookups, no ad-block
+        // styles, no extension matching). No web origin is allowed to request them. (The list can only be given here.)
+        var scheme = new CoreWebView2CustomSchemeRegistration(InternalPages.Scheme)
+        {
+            HasAuthorityComponent = true,
+            TreatAsSecure = true,
+        };
+        var options = new CoreWebView2EnvironmentOptions(customSchemeRegistrations: [scheme])
         {
             // No AI features, no SmartScreen lookups, no Edge sidebar or first-run promos (see EngineFlags).
             // HALCYON_ENGINE_ARGS replaces them (testing only, e.g. to compare with the engine's defaults).

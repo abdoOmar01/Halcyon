@@ -426,9 +426,9 @@ public sealed class YourDataTests : IDisposable
 public class InternalPageSectionTests
 {
     [Theory]
-    [InlineData("halcyon://settings#data", "https://halcyon.local/settings.html#data")]
-    [InlineData("halcyon://bookmarks#f12", "https://halcyon.local/bookmarks.html#f12")]
-    [InlineData("halcyon://settings#", "https://halcyon.local/settings.html")]
+    [InlineData("halcyon://settings#data", "halcyon://settings/#data")]
+    [InlineData("halcyon://bookmarks#f12", "halcyon://bookmarks/#f12")]
+    [InlineData("halcyon://settings#", "halcyon://settings/")]
     public void SectionsOfInternalPagesResolve(string typed, string url)
     {
         Assert.True(InternalPages.TryMap(typed, out var mapped));
@@ -441,11 +441,11 @@ public class InternalPageSectionTests
     [Fact]
     public void TheAddressBarShowsTheSection()
     {
-        Assert.True(InternalPages.TryUnmap("https://halcyon.local/settings.html#data", out var shown));
+        Assert.True(InternalPages.TryUnmap("halcyon://settings/#data", out var shown));
         Assert.Equal("halcyon://settings#data", shown);
-        Assert.True(InternalPages.TryUnmap("https://halcyon.local/history.html", out shown));
+        Assert.True(InternalPages.TryUnmap("halcyon://history/", out shown));
         Assert.Equal("halcyon://history", shown);
-        Assert.True(InternalPages.TryUnmap("https://halcyon.local/bookmarks.html#", out shown));
+        Assert.True(InternalPages.TryUnmap("halcyon://bookmarks/#", out shown));
         Assert.Equal("halcyon://bookmarks", shown); // an empty section isn't shown
     }
 }

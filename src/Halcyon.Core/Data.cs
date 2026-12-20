@@ -306,7 +306,7 @@ public sealed class HistoryRepo(HalcyonDatabase db)
 
     public List<Suggestion> TopSites(int limit) => db.Query(
         @"SELECT url, MAX(title), COUNT(*) AS n FROM history
-          WHERE url NOT LIKE 'https://halcyon.local/%'
+          WHERE url NOT LIKE 'halcyon:%'
           GROUP BY url ORDER BY n DESC, MAX(visited) DESC LIMIT $n",
         r => new Suggestion(r.GetString(0), r.GetString(1), false), ("$n", limit));
 

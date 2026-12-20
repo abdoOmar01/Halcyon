@@ -9,7 +9,7 @@ using Halcyon.Core;
 namespace Halcyon.App.Browser;
 
 /// <summary>
-/// RPC between internal pages (https://halcyon.local/*.html) and the host.
+/// RPC between internal pages (halcyon://settings/ and the rest) and the host.
 /// Page → host: {"id": 1, "type": "history.list", "args": {...}}
 /// Host → page: {"id": 1, "result": ...} or {"id": 1, "error": "..."}; pushes: {"event": "theme", "data": ...}
 /// Only messages whose source is the internal origin are honoured.

@@ -158,6 +158,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     public void Navigate(string url)
     {
+        url = InternalPages.FromLegacy(url); // an old https://halcyon.local address, e.g. from an imported bookmarks file
         if (Core is null) { _pendingUrl = url; Url = url; DisplayUrl = Omnibox.Display(url); return; }
         _hostNavigationUrl = url;
         try { Core.Navigate(url); }
@@ -184,13 +185,15 @@ internal sealed partial class BrowserTab : ObservableObject
         s.AreDefaultScriptDialogsEnabled = false; // and its own alert/confirm/prompt (WebUi)
         ApplyTrackingPrevention(core);
         s.IsReputationCheckingRequired = AppServices.Settings.Current.SmartScreen;
-        // Halcyon's pages (https://halcyon.local/…) are served by OnWebResourceRequested → InternalFileResponse, with no-store.
+        // Halcyon's pages (halcyon://settings/ …) are served by OnWebResourceRequested → InternalFileResponse, with no-store.
 
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
             CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += OnWebResourceRequested;
 
         core.NavigationStarting += OnNavigationStarting;
+        // Halcyon's pages are never shown inside a frame, so no website can frame one to trick you into clicking it.
+        core.FrameNavigationStarting += (_, e) => { if (InternalPages.IsInternal(e.Uri)) e.Cancel = true; };
         core.NavigationCompleted += OnNavigationCompleted;
         core.ContentLoading += (_, e) => OnContentLoading(e);
         core.SourceChanged += (_, _) => UpdateFromSource();
@@ -224,9 +227,19 @@ internal sealed partial class BrowserTab : ObservableObject
     {
         if (TryServeInsecureWarning(e)) return;
         var uri = e.Request.Uri;
-        if (uri.StartsWith(InternalPages.Origin, StringComparison.OrdinalIgnoreCase))
+        if (InternalPages.IsInternal(uri))
         {
-            e.Response = InternalFileResponse(uri);
+            // Pages themselves are let through: which navigations may reach them is decided in (Frame)NavigationStarting.
+            // Their files only load into Halcyon's own pages: a website's <img> or <script> pointing at halcyon:// gets
+            // nothing (the engine lets requests without an Origin header through to the scheme).
+            var allowed = e.ResourceContext == CoreWebView2WebResourceContext.Document
+                          || Core?.Source is { } source && InternalPages.IsInternal(source);
+            e.Response = allowed ? InternalFileResponse(uri) : NotFound();
+            return;
+        }
+        if (InternalPages.FromLegacy(uri) != uri && e.ResourceContext == CoreWebView2WebResourceContext.Document)
+        {
+            e.Response = NotFound(); // the old https://halcyon.local address: never let it reach the network
             return;
         }
         // Never block the page the user asked for, only what it pulls in.
@@ -249,17 +262,23 @@ internal sealed partial class BrowserTab : ObservableObject
         BlockedCount++;
     }
 
+    private static CoreWebView2WebResourceResponse NotFound() =>
+        AppServices.WebEnv.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
+
     /// <summary>
-    /// Serves Halcyon's own pages from disk with Cache-Control: no-store. The plain virtual-host mapping let the HTTP
-    /// cache keep serving old halcyon.js/aero.css after an update. Paths are confined to the Pages folder.
+    /// Serves Halcyon's own pages from disk with Cache-Control: no-store, so an update never leaves stale
+    /// halcyon.js/aero.css in the HTTP cache. halcyon://settings/ is Pages/settings.html; any other path is a shared
+    /// file of the Pages folder (halcyon://settings/aero.css), and nothing outside it can be reached.
     /// </summary>
-    private static CoreWebView2WebResourceResponse InternalFileResponse(string uri)
+    private CoreWebView2WebResourceResponse InternalFileResponse(string uri)
     {
-        var path = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? Uri.UnescapeDataString(u.AbsolutePath).TrimStart('/') : "";
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || !InternalPages.Names.Contains(u.Host.ToLowerInvariant())) return NotFound();
+        var path = Uri.UnescapeDataString(u.AbsolutePath).TrimStart('/');
+        if (path.Length == 0) path = u.Host.ToLowerInvariant() + ".html";
+        else if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) return NotFound(); // each page only at its own origin
         var root = Path.GetFullPath(AppServices.PagesFolder) + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(Path.Combine(root, path));
-        if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
-            return AppServices.WebEnv.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
+        if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) return NotFound();
 
         var type = Path.GetExtension(file).ToLowerInvariant() switch
         {
@@ -273,8 +292,27 @@ internal sealed partial class BrowserTab : ObservableObject
             ".woff2" => "font/woff2",
             _ => "application/octet-stream",
         };
-        return AppServices.WebEnv.CreateWebResourceResponse(new MemoryStream(File.ReadAllBytes(file)), 200, "OK",
-            $"Content-Type: {type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+        var bytes = File.ReadAllBytes(file);
+        if (type.StartsWith("text/html")) bytes = WithTheme(bytes);
+        return AppServices.WebEnv.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
+            $"Content-Type: {type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
+            + "Content-Security-Policy: frame-ancestors 'none'");
+    }
+
+    /// <summary>
+    /// Puts the theme straight into the page's &lt;html&gt; tag, so it's drawn in the right colours from the first frame
+    /// instead of after asking the host (halcyon.js still follows live theme changes).
+    /// </summary>
+    private byte[] WithTheme(byte[] html)
+    {
+        var text = System.Text.Encoding.UTF8.GetString(html);
+        var at = text.IndexOf("<html", StringComparison.OrdinalIgnoreCase);
+        if (at < 0) return html;
+        var theme = IsPrivate ? "night" : ThemeManager.Current.ToLowerInvariant();
+        var attrs = $" data-theme=\"{System.Net.WebUtility.HtmlEncode(theme)}\""
+                    + (IsPrivate ? " data-private" : "")
+                    + (AppServices.Settings.Current.SoundEffects ? " data-sounds" : "");
+        return System.Text.Encoding.UTF8.GetBytes(text.Insert(at + "<html".Length, attrs));
     }
 
     private static readonly TimeSpan TarpitDelay = TimeSpan.FromSeconds(30);

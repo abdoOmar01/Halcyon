@@ -136,7 +136,7 @@ src/Halcyon.App/
 tests/Halcyon.Core.Tests/
 ```
 
-**Internal pages** are plain HTML served from `https://halcyon.local/` by Halcyon itself (`BrowserTab.InternalFileResponse`, `Cache-Control: no-store`, confined to `Pages/`), so an update never leaves stale scripts in the HTTP cache. They talk to the host through `halcyon.call(type, args)` in `Pages/halcyon.js`, and only messages from that origin are accepted. Web pages can't navigate into them.
+**Internal pages** are plain HTML on Halcyon's own `halcyon:` scheme, one origin per page as in Chrome: `halcyon://settings/` is `Pages/settings.html`, and shared files such as `aero.css` load from under it. Halcyon serves them itself (`BrowserTab.InternalFileResponse`, `Cache-Control: no-store`, confined to `Pages/`), so an update never leaves stale scripts in the HTTP cache, and writes the theme into each page as it goes out, so there's no flash of the wrong colours. Being a scheme of their own, not an https site, they get no SmartScreen lookups (those used to add about 2 s to every internal page), no ad-block styles, and no extensions. They talk to the host through `halcyon.call(type, args)` in `Pages/halcyon.js`, and only messages from `halcyon://` pages are accepted. Web pages can't navigate to them, frame them, or load their files. Addresses saved by Halcyon 0.1 (`https://halcyon.local/…`) are moved over on first start (`Halcyon.Core/InternalUrlMigration.cs`).
 
 ## Keyboard shortcuts
 
@@ -164,6 +164,7 @@ Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rath
 - `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 - `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
+- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
 
 ## Known gaps / next steps
 

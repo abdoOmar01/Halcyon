@@ -31,7 +31,7 @@ internal sealed partial class BrowserTab
     private static readonly HashSet<string> PrivateHttpExceptions = [];
     /// <summary>How long the secure version gets to start answering before Halcyon gives up on it.</summary>
     private static readonly TimeSpan UpgradeTimeout = TimeSpan.FromSeconds(10);
-    private static readonly string ContinuePrefix = InternalPages.Origin + "insecure-continue?t=";
+    private static readonly string ContinuePrefix = InternalPages.Prefix + "insecure-continue/?t=";
 
     private bool IsHttpException(string host) =>
         HttpsOnly.IsExcepted(host, AppServices.Settings.Current.HttpsOnlyExceptions) || (IsPrivate && HttpsOnly.IsExcepted(host, PrivateHttpExceptions));

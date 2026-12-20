@@ -40,7 +40,8 @@ public static class AppPaths
             {
                 if (!File.Exists(file)) continue;
                 var text = File.ReadAllText(file);
-                var updated = text.Replace(OldOrigin, InternalPages.Origin).Replace(OldScheme, "halcyon://");
+                // To the address of the time; InternalUrlMigration then moves it on to halcyon://.
+                var updated = text.Replace(OldOrigin, InternalPages.LegacyOrigin).Replace(OldScheme, InternalPages.Prefix);
                 if (updated != text) File.WriteAllText(file, updated);
             }
             catch (IOException) { }
@@ -57,7 +58,7 @@ public static class AppPaths
                     UPDATE bookmarks SET url = replace(url, $old, $new) WHERE url LIKE 'https://surf.local/%';
                     """;
                 cmd.Parameters.AddWithValue("$old", OldOrigin);
-                cmd.Parameters.AddWithValue("$new", InternalPages.Origin);
+                cmd.Parameters.AddWithValue("$new", InternalPages.LegacyOrigin);
                 cmd.ExecuteNonQuery();
             }
         }
@@ -143,6 +144,9 @@ public sealed class Settings
     public bool ShowBookmarksBar { get; set; } = true;
     public int SuspendTabsAfterMinutes { get; set; } = 5;
     public string? DownloadFolder { get; set; }
+
+    /// <summary>Which of the one-time data changes have been made (<see cref="InternalUrlMigration.Version"/>).</summary>
+    public int DataVersion { get; set; }
 
     [JsonIgnore] public string SearchTemplate => Core.SearchEngine.ByName(SearchEngine).Template;
     [JsonIgnore] public string HomeUrl => Omnibox.Resolve(HomePage, SearchTemplate) ?? InternalPages.Url("newtab");

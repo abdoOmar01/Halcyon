@@ -59,7 +59,7 @@
         const urlAttr = ['href', 'src', 'xlink:href', 'action', 'formaction', 'poster', 'srcset', 'data'].includes(name);
         // 'class' too: site class names could collide with Halcyon's own (.page, .glass, .btn…); ids stay for footnote links.
         if (name.startsWith('on') || name === 'style' || name === 'class' || name === 'srcdoc' ||
-            (urlAttr && /^(javascript|vbscript|data:text\/html)/.test(value.replace(/\s/g, '')))) el.removeAttribute(attr.name);
+            (urlAttr && /^(javascript|vbscript|data:text\/html|halcyon:|surf:)/i.test(value.replace(/\s/g, '')))) el.removeAttribute(attr.name);
       }
       if (el.tagName === 'A') { el.setAttribute('target', '_top'); el.setAttribute('rel', 'noopener noreferrer'); }
     }
@@ -67,11 +67,11 @@
   }
 
   function frameDoc(content, theme) {
-    const csp = "default-src 'none'; img-src https: http: data:; media-src https: http:; style-src https://halcyon.local 'unsafe-inline'; font-src https://halcyon.local";
+    const csp = "default-src 'none'; img-src https: http: data:; media-src https: http:; style-src halcyon://reader 'unsafe-inline'; font-src halcyon://reader";
     return `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8">
       <meta http-equiv="Content-Security-Policy" content="${csp}">
       <base target="_top">
-      <link rel="stylesheet" href="https://halcyon.local/aero.css"><link rel="stylesheet" href="https://halcyon.local/reader-content.css">
+      <link rel="stylesheet" href="halcyon://reader/aero.css"><link rel="stylesheet" href="halcyon://reader/reader-content.css">
       </head><body class="${serif ? 'serif' : ''}" style="--reader-size:${size}px">${content}</body></html>`;
   }
 

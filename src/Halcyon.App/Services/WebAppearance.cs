@@ -61,7 +61,7 @@ internal static class WebAppearance
     /// </summary>
     public static string Script() => $$"""
         (() => {
-          if (!/^https?:$/.test(location.protocol) || location.hostname === 'halcyon.local') return;
+          if (!/^https?:$/.test(location.protocol)) return;
           try {
             const key = Symbol.for('halcyon.aero');
             const sheet = document[key] || (document[key] = new CSSStyleSheet());

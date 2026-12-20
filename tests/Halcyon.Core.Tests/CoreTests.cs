@@ -16,9 +16,9 @@ public class OmniboxTests
     [InlineData("192.168.1.1", "http://192.168.1.1")]
     [InlineData("10.0.0.2:8080/admin", "http://10.0.0.2:8080/admin")]
     [InlineData("about:blank", "about:blank")]
-    [InlineData("halcyon://history", "https://halcyon.local/history.html")]
-    [InlineData("halcyon://settings/", "https://halcyon.local/settings.html")]
-    [InlineData("surf://settings", "https://halcyon.local/settings.html")] // the old name still works
+    [InlineData("halcyon://history", "halcyon://history/")]
+    [InlineData("halcyon://settings/", "halcyon://settings/")]
+    [InlineData("surf://settings", "halcyon://settings/")] // the old name still works
     public void Urls(string input, string expected) => Assert.Equal(expected, Omnibox.Resolve(input, T));
 
     [Theory]
@@ -37,18 +37,18 @@ public class OmniboxTests
         Assert.Equal("file:///C:/Users/x/a.html", Omnibox.Resolve(@"C:\Users\x\a.html", T));
 
     [Theory]
-    [InlineData("https://halcyon.local/newtab.html", "")]
-    [InlineData("https://halcyon.local/history.html?q=x", "halcyon://history")]
+    [InlineData("halcyon://newtab/", "")]
+    [InlineData("halcyon://history/?q=x", "halcyon://history")]
     [InlineData("https://example.com/", "https://example.com/")]
-    [InlineData("https://halcyon.local/reader.html?url=https%3A%2F%2Fnews.test%2Fa%3Fb%3D1", "https://news.test/a?b=1")]
-    [InlineData("https://halcyon.local/reader.html?url=javascript%3Aalert(1)", "halcyon://reader")]
+    [InlineData("halcyon://reader/?url=https%3A%2F%2Fnews.test%2Fa%3Fb%3D1", "https://news.test/a?b=1")]
+    [InlineData("halcyon://reader/?url=javascript%3Aalert(1)", "halcyon://reader")]
     public void Display(string url, string expected) => Assert.Equal(expected, Omnibox.Display(url));
 
     [Theory]
-    [InlineData("https://halcyon.local/settings.html", "settings")]
-    [InlineData("https://halcyon.local/reader.html?url=https%3A%2F%2Fa.test", "reader")]
-    [InlineData("https://halcyon.local/aero.css", null)]
-    [InlineData("https://halcyon.local/unknown.html", null)]
+    [InlineData("halcyon://settings/", "settings")]
+    [InlineData("halcyon://reader/?url=https%3A%2F%2Fa.test", "reader")]
+    [InlineData("halcyon://settings/aero.css", null)]
+    [InlineData("halcyon://unknown/", null)]
     [InlineData("https://example.com/settings.html", null)]
     [InlineData(null, null)]
     public void PageName(string? url, string? expected) => Assert.Equal(expected, InternalPages.PageName(url));
