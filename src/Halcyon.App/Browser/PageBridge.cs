@@ -58,6 +58,9 @@ internal static class PageBridge
         {
             case "theme": return ThemeInfo(tab);
 
+            // The page has drawn what it asked for at load (halcyon.js). Only timed with HALCYON_PERF_LOG.
+            case "perf": PerfLog.Stage(tab, "ready"); return null;
+
             case "navigate":
             {
                 var url = Omnibox.Resolve(Str(a, "text"), settings.Current.SearchTemplate);

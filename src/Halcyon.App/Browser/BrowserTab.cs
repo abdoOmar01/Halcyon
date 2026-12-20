@@ -104,6 +104,10 @@ internal sealed partial class BrowserTab : ObservableObject
     public event Action<BrowserTab>? CloseRequested;
     public event Action<BrowserTab, bool>? FullScreenChanged;
 
+    /// <summary>When this tab was asked for, and which stages of its first page were timed (PerfLog).</summary>
+    internal long OpenedAt { get; } = System.Diagnostics.Stopwatch.GetTimestamp();
+    internal HashSet<string> PerfStages { get; } = [];
+
     public BrowserTab(string? url, string? title = null)
     {
         _pendingUrl = url;
@@ -144,6 +148,7 @@ internal sealed partial class BrowserTab : ObservableObject
         }
         else await View.EnsureCoreWebView2Async(AppServices.WebEnv);
         _initialized = true;
+        PerfLog.Stage(this, "view");
         Configure(View.CoreWebView2);
         await View.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript);
         await RefreshAppearanceAsync();
@@ -319,6 +324,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     private async void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        PerfLog.Stage(this, "nav");
         if (HandleHttpsOnly(e)) return; // plain http: loaded over HTTPS instead, or the warning (BrowserTab.Https.cs)
         // Web content may not navigate into the privileged internal pages (like chrome:// in Chrome).
         var fromInternal = Core?.Source is { } source && InternalPages.IsInternal(source);
@@ -558,6 +564,7 @@ internal sealed partial class BrowserTab : ObservableObject
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         IsLoading = false;
+        PerfLog.Stage(this, "loaded");
         var core = Core;
         if (core is null) return;
         if (!NavHistory.AwaitingLoad) _ = SyncHistoryAsync();

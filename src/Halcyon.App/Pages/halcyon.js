@@ -29,6 +29,16 @@ const halcyon = (() => {
 
   function on(event, fn) { (listeners[event] ||= []).push(fn); }
 
+  // Once the page has loaded and every call it made meanwhile has been answered and drawn, tell the host (it times
+  // how long pages take to open when HALCYON_PERF_LOG is set). setTimeout lets answers that lead to more calls make them first.
+  window.addEventListener('load', () => {
+    const check = () => {
+      if (pending.size > 0) return setTimeout(check, 5);
+      requestAnimationFrame(() => requestAnimationFrame(() => call('perf').catch(() => {})));
+    };
+    setTimeout(check, 0);
+  }, { once: true });
+
   function applyTheme(t) {
     if (!t) return;
     const name = String(t.name || 'sky').toLowerCase();
