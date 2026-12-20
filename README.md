@@ -71,6 +71,7 @@ Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Halcyon`) and run `Halcy
   - restored tabs load only when you open them
   - background tabs go to sleep after N minutes (`TrySuspendAsync`)
   - one shared browser process
+- Quick to open tabs: each window keeps one spare engine view ready (started, page scripts in, nothing loaded), made when the window is idle. The next tab or popup takes it, so Halcyon's own pages open in about 0.3–0.5 s. It costs one small renderer process, about 20 MB per window.
 - Back/forward history per tab survives restarts and Ctrl+Shift+T (WebView2 can't restore history, so Halcyon keeps its own copy: `Halcyon.Core/TabHistory.cs`, unit-tested). While Halcyon runs, Back/Forward use the browser's own history. After a restart, stepping past it loads the remembered page and trims the browser's list to match.
 - Multiple windows (Ctrl+N). Every window is saved a couple of seconds after any change, so a crash or power cut loses almost nothing; windows reopen where they were, maximized or not.
 - Private windows (Ctrl+Shift+N): a deep violet window with an in-memory profile. Nothing goes to history, the session, the favicon cache or the downloads list, and its cookies and site data vanish when the last private window closes.
@@ -164,7 +165,7 @@ Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rath
 - `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 - `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
-- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
+- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
 
 ## Known gaps / next steps
 

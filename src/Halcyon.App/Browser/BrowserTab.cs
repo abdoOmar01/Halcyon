@@ -126,32 +126,70 @@ internal sealed partial class BrowserTab : ObservableObject
     /// <summary>Creates the control. The caller must put it in the visual tree before <see cref="InitializeAsync"/>.</summary>
     public WebView2 CreateView()
     {
-        View ??= new WebView2
-        {
-            DefaultBackgroundColor = System.Drawing.Color.Transparent,
-            Visibility = Visibility.Collapsed,
-        };
+        View ??= NewView();
         return View;
+    }
+
+    public static WebView2 NewView() => new()
+    {
+        DefaultBackgroundColor = System.Drawing.Color.Transparent,
+        Visibility = Visibility.Collapsed,
+    };
+
+    /// <summary>The scripts every page needs, already registered on a spare view's engine (<see cref="PrepareScriptsAsync"/>).</summary>
+    internal sealed record PreparedScripts(string Appearance, string AppearanceId);
+    private PreparedScripts? _prepared;
+
+    /// <summary>
+    /// Takes a view whose engine is already running and whose page scripts are registered (a window's spare, see
+    /// MainWindow), saving both waits.
+    /// </summary>
+    public void UseView(WebView2 view, PreparedScripts scripts)
+    {
+        if (View is not null) return;
+        View = view;
+        _prepared = scripts;
+    }
+
+    /// <summary>Registers the vault and appearance scripts on a fresh engine, before any page loads.</summary>
+    internal static async Task<PreparedScripts> PrepareScriptsAsync(CoreWebView2 core)
+    {
+        var appearance = WebAppearance.Script();
+        var ids = await Task.WhenAll(core.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript),
+                                     core.AddScriptToExecuteOnDocumentCreatedAsync(appearance));
+        return new PreparedScripts(appearance, ids[1]);
+    }
+
+    /// <summary>Starts the engine for a view that's in the visual tree: a private window's views get the in-memory profile.</summary>
+    public static Task StartEngineAsync(WebView2 view, bool isPrivate)
+    {
+        if (!isPrivate) return view.EnsureCoreWebView2Async(AppServices.WebEnv);
+        // Same browser process, but an in-memory profile: cookies, cache and storage vanish with the last private tab.
+        var options = AppServices.WebEnv.CreateCoreWebView2ControllerOptions();
+        options.IsInPrivateModeEnabled = true;
+        options.ProfileName = "Private";
+        return view.EnsureCoreWebView2Async(AppServices.WebEnv, options);
     }
 
     /// <param name="navigate">False when this tab will receive a popup via NewWindowRequested.</param>
     public async Task InitializeAsync(bool navigate = true)
     {
         if (_initialized || View is null) return;
-        if (IsPrivate)
-        {
-            // Same browser process, but an in-memory profile: cookies, cache and storage vanish with the last private tab.
-            var options = AppServices.WebEnv.CreateCoreWebView2ControllerOptions();
-            options.IsInPrivateModeEnabled = true;
-            options.ProfileName = "Private";
-            await View.EnsureCoreWebView2Async(AppServices.WebEnv, options);
-        }
-        else await View.EnsureCoreWebView2Async(AppServices.WebEnv);
+        if (View.CoreWebView2 is null) await StartEngineAsync(View, IsPrivate);
         _initialized = true;
         PerfLog.Stage(this, "view");
         Configure(View.CoreWebView2);
-        await View.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript);
-        await RefreshAppearanceAsync();
+        if (_prepared is { } p)
+        {
+            // A spare view: its scripts are in already. Only the appearance can have changed since (theme, settings).
+            _prepared = null;
+            _aeroScriptId = p.AppearanceId;
+            if (p.Appearance == WebAppearance.Script()) View.CoreWebView2.Profile.PreferredColorScheme = WebAppearance.ColorScheme;
+            else await RefreshAppearanceAsync();
+        }
+        // Both before the first page, and at the same time rather than one after the other.
+        else await Task.WhenAll(View.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript), RefreshAppearanceAsync());
+        PerfLog.Stage(this, "scripts");
         if (navigate && _pendingUrl is not null) Navigate(_pendingUrl);
         _pendingUrl = null;
     }

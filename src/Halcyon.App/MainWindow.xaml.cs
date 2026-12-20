@@ -4,6 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 using Halcyon.App.Browser;
 using Halcyon.App.Controls;
 using Halcyon.App.Interop;
@@ -75,6 +78,7 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => { UpdateWindowState(); WindowManager.RequestSave(); };
         Closed += (_, _) =>
         {
+            DisposeSpare(); // a private window's spare would otherwise keep the private profile alive
             ThemeManager.Changed -= ApplyBackdrop;
             _vm.Dispose();
         };
@@ -314,10 +318,64 @@ public partial class MainWindow : Window
 
     private async Task AttachViewAsync(BrowserTab tab, bool navigate)
     {
-        if (tab.View is null) WebHost.Children.Add(tab.CreateView());
+        if (tab.View is null)
+        {
+            // The spare's engine is running and its page scripts are in: the new tab skips both waits (about 250 ms).
+            if (_spare is { } spare) { _spare = null; tab.UseView(spare.View, spare.Scripts); }
+            else WebHost.Children.Add(tab.CreateView());
+        }
         ShowSelected();
         await tab.InitializeAsync(navigate);
         if (tab == _vm.SelectedTab) FocusContent();
+        PrepareSpare();
+    }
+
+    /// <summary>
+    /// One hidden view per window with its engine started and nothing loaded, handed to the next tab opened (or popup:
+    /// it has never navigated). Made when the window has been quiet for a moment, so it never slows what you're doing.
+    /// </summary>
+    private (WebView2 View, BrowserTab.PreparedScripts Scripts)? _spare;
+    private bool _makingSpare, _closed;
+
+    private async void PrepareSpare()
+    {
+        if (_spare is not null || _makingSpare || _closed) return;
+        _makingSpare = true;
+        try
+        {
+            await Task.Delay(1500);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            if (_closed) return;
+            var view = BrowserTab.NewView();
+            WebHost.Children.Add(view);
+            BrowserTab.PreparedScripts scripts;
+            try
+            {
+                await BrowserTab.StartEngineAsync(view, IsPrivate);
+                scripts = await BrowserTab.PrepareScriptsAsync(view.CoreWebView2);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or WebView2RuntimeNotFoundException)
+            {
+                Discard(view);
+                return;
+            }
+            if (_closed) { Discard(view); return; }
+            _spare = (view, scripts);
+        }
+        finally { _makingSpare = false; }
+    }
+
+    private void Discard(WebView2 view)
+    {
+        WebHost.Children.Remove(view);
+        view.Dispose();
+    }
+
+    private void DisposeSpare()
+    {
+        _closed = true;
+        if (_spare is { } spare) Discard(spare.View);
+        _spare = null;
     }
 
     private void DetachView(BrowserTab tab)
