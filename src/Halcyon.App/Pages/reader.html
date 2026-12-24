@@ -78,18 +78,29 @@
   const frame = $('body');
   let safeContent = '';
   function render() {
+    const old = frame.contentDocument;
     frame.srcdoc = frameDoc(safeContent, document.documentElement.dataset.theme || 'sky');
     $('font').textContent = serif ? 'Sans' : 'Serif';
+    // The frame's 'load' waits for every picture, so don't: look for the new document until its text is there.
+    clearInterval(waiting);
+    waiting = setInterval(() => {
+      const doc = frame.contentDocument;
+      if (doc && doc !== old && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') follow(doc);
+    }, 30);
   }
-  // Grow the frame to its content (same-origin sandbox, so the parent may measure it).
-  frame.addEventListener('load', () => {
-    const doc = frame.contentDocument;
-    if (!doc) return;
+  // Grow the frame to its content (same-origin sandbox, so the parent may measure it), and keep up as pictures arrive.
+  let waiting = 0, followed = null, observer = null;
+  function follow(doc) {
+    clearInterval(waiting);
+    if (!doc || !doc.body || doc === followed) return;
+    followed = doc;
     const fit = () => { frame.style.height = doc.documentElement.scrollHeight + 'px'; };
+    observer?.disconnect();
+    observer = new ResizeObserver(fit);
+    observer.observe(doc.body);
     fit();
-    new ResizeObserver(fit).observe(doc.body);
-    doc.querySelectorAll('img').forEach((img) => img.addEventListener('load', fit));
-  });
+  }
+  frame.addEventListener('load', () => { if (frame.contentDocument?.URL === 'about:srcdoc') follow(frame.contentDocument); });
 
   // Follow live theme switches inside the article too.
   new MutationObserver(() => {
