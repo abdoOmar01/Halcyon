@@ -2,6 +2,8 @@
 
 Halcyon is a web browser with its own password vault, so security reports are very welcome.
 
+What the vault is designed to protect, and what it isn't, is in the [threat model](docs/threat-model.md).
+
 ## Reporting a vulnerability
 
 Please **don't open a public issue** for a security problem. Report it privately instead:
