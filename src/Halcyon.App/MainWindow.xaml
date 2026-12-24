@@ -627,38 +627,56 @@
             <!-- ======================= Find bar ======================= -->
             <!-- Lives in the main window (not a popup over the page): WPF popups can't reliably take keyboard focus
                  away from the WebView, so typing went to the page. As a strip here it focuses like the address bar. -->
-            <Border x:Name="FindBar" Grid.Row="3" Visibility="Collapsed" Background="{DynamicResource ToolbarBrush}"
-                    BorderBrush="{DynamicResource ToolbarEdgeBrush}" BorderThickness="0,0,0,1" Padding="8,4,10,5">
-                <Border HorizontalAlignment="Right" Width="380" Background="{DynamicResource PopupBrush}"
-                        BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8,4">
-                    <Grid>
-                        <Border CornerRadius="11,11,0,0" Height="16" VerticalAlignment="Top" Margin="-7,-5,-7,0"
-                                Background="{StaticResource SoftGlossBrush}" Opacity="0.6" IsHitTestVisible="False"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="FindBox" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}" Height="28" AutomationProperties.Name="Find in page"
-                                     TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown" PreviewMouseLeftButtonDown="FindBox_PreviewMouseLeftButtonDown"/>
-                            <TextBlock x:Name="FindCount" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="44"
-                                       TextAlignment="Right" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12"/>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Previous (Shift+Enter)" AutomationProperties.Name="Previous" Click="FindPrev_Click">
-                                    <Path Data="M 6,15 L 12,9 L 18,15" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
-                                </Button>
-                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Next (Enter)" AutomationProperties.Name="Next" Click="FindNext_Click">
-                                    <Path Data="M 6,9 L 12,15 L 18,9" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
-                                </Button>
-                                <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Close (Esc)" AutomationProperties.Name="Close" Click="FindClose_Click">
-                                    <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
+            <StackPanel Grid.Row="3">
+                <!-- A page tried to open a window by itself (MainWindow.Popups.cs) -->
+                <Border x:Name="PopupBar" Visibility="Collapsed" Background="{DynamicResource ToolbarBrush}"
+                        BorderBrush="{DynamicResource ToolbarEdgeBrush}" BorderThickness="0,0,0,1" Padding="12,5,10,6">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GlassButton}" Width="28" Height="28" Margin="6,0,0,0" ToolTip="Close" AutomationProperties.Name="Close popup notice" Click="PopupClose_Click">
+                            <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
+                        </Button>
+                        <Button x:Name="PopupAllow" DockPanel.Dock="Right" Style="{StaticResource AeroPushButton}" Margin="8,0,0,0" Content="Always allow"
+                                ToolTip="Let this site open popups. You can change it in Settings." Click="PopupAllow_Click"/>
+                        <Button x:Name="PopupOpen" DockPanel.Dock="Right" Style="{StaticResource AeroPushButton}" Margin="12,0,0,0" Click="PopupOpen_Click"/>
+                        <Path DockPanel.Dock="Left" Data="{StaticResource IconShield}" Style="{StaticResource IconPath}" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PopupText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                 </Border>
-            </Border>
+
+                <Border x:Name="FindBar" Visibility="Collapsed" Background="{DynamicResource ToolbarBrush}"
+                        BorderBrush="{DynamicResource ToolbarEdgeBrush}" BorderThickness="0,0,0,1" Padding="8,4,10,5">
+                    <Border HorizontalAlignment="Right" Width="380" Background="{DynamicResource PopupBrush}"
+                            BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8,4">
+                        <Grid>
+                            <Border CornerRadius="11,11,0,0" Height="16" VerticalAlignment="Top" Margin="-7,-5,-7,0"
+                                    Background="{StaticResource SoftGlossBrush}" Opacity="0.6" IsHitTestVisible="False"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="FindBox" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}" Height="28" AutomationProperties.Name="Find in page"
+                                         TextChanged="FindBox_TextChanged" PreviewKeyDown="FindBox_PreviewKeyDown" PreviewMouseLeftButtonDown="FindBox_PreviewMouseLeftButtonDown"/>
+                                <TextBlock x:Name="FindCount" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="44"
+                                           TextAlignment="Right" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Previous (Shift+Enter)" AutomationProperties.Name="Previous" Click="FindPrev_Click">
+                                        <Path Data="M 6,15 L 12,9 L 18,15" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
+                                    </Button>
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Next (Enter)" AutomationProperties.Name="Next" Click="FindNext_Click">
+                                        <Path Data="M 6,9 L 12,15 L 18,9" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
+                                    </Button>
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Close (Esc)" AutomationProperties.Name="Close" Click="FindClose_Click">
+                                        <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Border>
+            </StackPanel>
 
             <!-- ======================= Web content ======================= -->
             <Grid x:Name="WebHost" Grid.Row="4" Background="{DynamicResource ToolbarBrush}" GotKeyboardFocus="WebHost_GotKeyboardFocus"/>

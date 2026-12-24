@@ -239,7 +239,7 @@ internal sealed partial class BrowserTab : ObservableObject
         core.HistoryChanged += (_, _) => _ = SyncHistoryAsync();
         core.DocumentTitleChanged += OnTitleChanged;
         core.FaviconChanged += async (_, _) => await LoadFaviconAsync();
-        core.NewWindowRequested += (_, e) => NewWindowRequested?.Invoke(this, e);
+        core.NewWindowRequested += (_, e) => OnNewWindowRequested(e); // popup blocking (BrowserTab.Popups.cs)
         core.WindowCloseRequested += (_, _) => CloseRequested?.Invoke(this);
         core.IsDocumentPlayingAudioChanged += (_, _) => IsAudible = core.IsDocumentPlayingAudio;
         core.IsMutedChanged += (_, _) => IsMuted = core.IsMuted;
@@ -424,6 +424,7 @@ internal sealed partial class BrowserTab : ObservableObject
         if (!e.IsRedirected) { DialogCount = 0; DialogsBlocked = false; }
         if (!e.IsRedirected)
         {
+            BlockedPopups = null;
             HasLoginForm = false;
             HasNewPasswordField = false;
             AutoFillDone = false;

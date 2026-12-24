@@ -412,6 +412,7 @@ public partial class MainWindow : Window
         UpdateStar();
         UpdateShield();
         UpdateOmniboxVisibility();
+        UpdatePopupBar();
         if (_watchedTab?.Core is not null && !_vm.IsTabOverviewOpen) FocusContent();
     }
 
@@ -424,6 +425,7 @@ public partial class MainWindow : Window
             case nameof(BrowserTab.BlockedCount) or nameof(BrowserTab.Host): UpdateShield(); UpdateSiteInfoAdblock(); break;
             case nameof(BrowserTab.StatusText): UpdateStatus(); break;
             case nameof(BrowserTab.InternalPage): UpdateOmniboxVisibility(); break;
+            case nameof(BrowserTab.BlockedPopups): UpdatePopupBar(); break;
         }
     }
 

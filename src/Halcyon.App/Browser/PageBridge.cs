@@ -130,6 +130,9 @@ internal static class PageBridge
             case "https.unexcept":
                 AppServices.Settings.Update(s => s.HttpsOnlyExceptions.Remove(HttpsOnly.HostKey(Str(a, "host"))));
                 return SettingsInfo();
+            case "popups.unallow":
+                AppServices.Settings.Update(s => s.PopupAllowList.Remove(HttpsOnly.HostKey(Str(a, "host"))));
+                return SettingsInfo();
             case "settings.pickFolder":
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = settings.Current.DownloadDirectory };
@@ -351,6 +354,7 @@ internal static class PageBridge
             httpsOnly = s.HttpsOnly,
             smartScreen = s.SmartScreen,
             httpsOnlyExceptions = s.HttpsOnlyExceptions,
+            popupAllowList = s.PopupAllowList,
             trackingPrevention = s.TrackingPrevention,
             notificationPrompts = s.NotificationPrompts,
             clearHistoryOnExit = s.ClearHistoryOnExit,

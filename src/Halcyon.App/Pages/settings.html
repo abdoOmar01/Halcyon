@@ -200,6 +200,10 @@
       <label>Sites where blocking is off<small>Use the shield button in the toolbar to add or remove a site.</small></label>
       <div class="chips" id="allow"></div>
     </div>
+    <div class="field" style="display:block">
+      <label>Sites that can open popups<small>Popups a page opens by itself are blocked. These are the sites you chose "Always allow" for.</small></label>
+      <div class="chips" id="popups"></div>
+    </div>
   </section>
 
   <section class="glass">
@@ -366,6 +370,9 @@
     $('httpsExceptions').innerHTML = s.httpsOnlyExceptions.length
       ? s.httpsOnlyExceptions.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unexcept="${halcyon.esc(h)}" title="Require HTTPS on this site again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
+    $('popups').innerHTML = s.popupAllowList.length
+      ? s.popupAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unpopup="${halcyon.esc(h)}" title="Block popups on this site again">${halcyon.icons.x}</button></span>`).join('')
+      : '<small style="color:var(--subtle)">None</small>';
     $('smartscreen').checked = s.smartScreen;
     $('tracking').value = s.trackingPrevention;
     $('trackingInfo').textContent = s.trackingPrevention === 'strict'
@@ -396,6 +403,8 @@
     if (allow) return render(await halcyon.call('adblock.allow', { host: allow.dataset.allow, allowed: false }));
     const unexcept = e.target.closest('[data-unexcept]');
     if (unexcept) return render(await halcyon.call('https.unexcept', { host: unexcept.dataset.unexcept }));
+    const unpopup = e.target.closest('[data-unpopup]');
+    if (unpopup) return render(await halcyon.call('popups.unallow', { host: unpopup.dataset.unpopup }));
     const clear = e.target.closest('[data-clear]');
     if (clear) {
       if (clear.dataset.clear !== 'cache' && !confirm('Are you sure? This cannot be undone.')) return;

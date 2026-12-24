@@ -44,7 +44,7 @@ Glossy glass, sky and aqua gradients, soft glows and bubbles. No AI, no account,
 
 ## Also inside
 
-- Ad and tracker blocking with EasyList and EasyPrivacy, with a switch for each site
+- Popup blocking, and ad and tracker blocking with EasyList and EasyPrivacy, with a switch for each site
 - HTTPS-only mode, SmartScreen, and a check before opening downloaded programs
 - Bookmarks with folders, and import from Chrome, Edge, Firefox and others
 - Downloads with speed, time left, pause and resume

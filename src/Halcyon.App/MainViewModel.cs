@@ -165,6 +165,9 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
 
     public BrowserTab OpenTab(string url, bool background = false) => AddTab(new BrowserTab(url), background, Tabs.Count);
 
+    /// <summary>Opens a page in a tab right after <paramref name="source"/>, as a popup from it would.</summary>
+    public void OpenTabNextTo(BrowserTab source, string url) => AddTab(new BrowserTab(url), background: false, Tabs.IndexOf(source) + 1);
+
     private BrowserTab AddTab(BrowserTab tab, bool background, int index, bool create = true)
     {
         tab.Owner = this;

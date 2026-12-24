@@ -65,6 +65,7 @@ The full list. For the short version, see the [README](../README.md).
   - Notification requests are turned down without asking unless you allow sites to ask.
   - Clear on exit: history, cookies and site data, cache, and the downloads list, when the last normal window closes. The vault is never cleared.
   - Settings → About lists Halcyon's promise and everything that goes over the network.
+- Popup blocking: windows you click for open, and ones a page opens by itself don't. A bar above the page says what was blocked, with **Open** and **Always allow**. Allowed sites are listed in Settings, and ones allowed in a private window are forgotten when Halcyon closes (`Halcyon.Core/PopupPolicy.cs`).
 - Ad and tracker blocking: EasyList + EasyPrivacy, refreshed weekly, plus element hiding and a per-site on/off shield
 
 ## Downloads

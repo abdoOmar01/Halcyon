@@ -140,6 +140,8 @@ public sealed class Settings
 
     public bool AdBlock { get; set; } = true;
     public List<string> AdBlockAllowList { get; set; } = [];
+    /// <summary>Sites that may open popups by themselves ("Always allow" on the blocked-popup bar).</summary>
+    public List<string> PopupAllowList { get; set; } = [];
     public bool RestoreSession { get; set; } = true;
     public bool ShowBookmarksBar { get; set; } = true;
     public int SuspendTabsAfterMinutes { get; set; } = 5;
