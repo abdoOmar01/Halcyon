@@ -24,7 +24,22 @@ dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -o pu
 
 > Use `-p:SelfContained=…` and not `--self-contained false`: with this project the CLI flag still produced a self-contained build.
 
-To publish a release, set `<Version>` in `src/Halcyon.App/Halcyon.App.csproj`, then push a matching tag (`git tag v0.2.0` and `git push origin v0.2.0`). `.github/workflows/release.yml` runs the tests, builds both zips and attaches them to a new GitHub Release.
+To publish a release:
+
+1. Set `<Version>` in `src/Halcyon.App/Halcyon.App.csproj`, then push a matching tag (`git tag v0.3.0` and `git push origin v0.3.0`).
+2. `.github/workflows/release.yml` runs the tests and builds the installer, the update packages and both zips into a **draft** release.
+3. Install from the draft and try it, then publish it. Installed copies are offered the update from that moment.
+
+## Installer and updates
+
+[Velopack](https://velopack.io) makes the installer and applies updates (`Program.cs`, `Services/Updater.cs`). Things to know before changing any of it:
+
+- **The installer's id is `HalcyonBrowser` and must never be `Halcyon`.** Velopack installs into `%LOCALAPPDATA%\<id>` and deletes that folder on uninstall. `%LOCALAPPDATA%\Halcyon` is where people's data and password vault are.
+- A downloaded update is applied as Halcyon exits, never as it starts: a start may be a second launch, from a link clicked in another app, while the first is in use.
+- The updater stops anything that runs from its folder. Reopening Halcyon in the few seconds after closing it, while an update goes in, therefore closes it again; starting it once more works.
+- Each release's `releases.win.json` lists only that release's own packages (see the comment in `release.yml`).
+- Neither the builds nor the update packages are signed yet. Updates are trusted because they come from this repository's releases over HTTPS, and are checked against the SHA checksum listed there. Whoever can publish a release here can update every installed copy.
+- To test updating without GitHub, pack two versions with another `--packId`, install the older one, and start it with `HALCYON_UPDATE_SOURCE` set to the folder with the packages (and `HALCYON_DATA_DIR` set to a scratch profile).
 
 User data lives in `%LOCALAPPDATA%\Halcyon`: `settings.json`, `session.json`, `halcyon.db`, the filter-list cache and the WebView2 profile.
 
@@ -50,6 +65,7 @@ tests/Halcyon.Core.Tests/
 ## Testing alongside your own browsing
 
 - `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
+- `HALCYON_UPDATE_SOURCE=C:\some\folder` makes an installed Halcyon look for updates there instead of on GitHub. With `HALCYON_DATA_DIR` and without this, it doesn't look by itself.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 - `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
 - `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).

@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 to build both downloads and publish them as a GitHub Release.
+# Push a tag like v0.3.0 to build the installer, the update packages and both zips into a DRAFT GitHub release.
+# Try the installer from the draft, then publish it: installed copies are offered the update from that moment.
 on:
   push:
     tags: ['v*']
@@ -19,6 +20,11 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
+      # The installer's id. It names the install folder, %LOCALAPPDATA%\<id>, which is DELETED when Halcyon is uninstalled.
+      # It must never be "Halcyon": that folder holds people's bookmarks, history and password vault. Installed copies
+      # also find their updates by it, so don't change it.
+      PACK_ID: HalcyonBrowser
+      VPK_VERSION: 1.2.161 # the same as the Velopack package in Halcyon.App.csproj
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,7 +64,42 @@ jobs:
           }
           Get-ChildItem dist | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
 
-      - name: Create release
+      # Not a single file: updates then only carry the files that changed.
+      - name: Installer
+        shell: pwsh
+        run: |
+          if ($env:PACK_ID -eq 'Halcyon') { throw "The installer's id must not be Halcyon: uninstalling would delete people's data" }
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          if ($LASTEXITCODE) { throw 'installing vpk failed' }
+          $out = 'publish/installer'
+          dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -p:PublishSingleFile=false "-p:Version=$env:VERSION" -o $out
+          if ($LASTEXITCODE) { throw 'publish failed: installer' }
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $out
+
+          # The last release's package, to make a small update from it. Releases before 0.3.0 don't have one.
+          $last = gh release view --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE) { throw 'could not read the last release' }
+          if ($last -contains 'releases.win.json') {
+            vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN --outputDir packages
+            if ($LASTEXITCODE) { throw 'could not fetch the last package' }
+          }
+          vpk pack --packId $env:PACK_ID --packVersion $env:VERSION --packDir $out --mainExe Halcyon.exe `
+            --packTitle Halcyon --packAuthors Halcyon --icon src/Halcyon.App/Assets/halcyon.ico `
+            --shortcuts StartMenuRoot --framework webview2 --noPortable --outputDir packages
+          if ($LASTEXITCODE) { throw 'packing failed' }
+
+          Copy-Item "packages/$env:PACK_ID-win-Setup.exe" "dist/Halcyon-$env:VERSION-Setup.exe"
+          Copy-Item "packages/$env:PACK_ID-$env:VERSION-*.nupkg" dist
+          # List only this version's packages. The updater looks for each listed file in the release that lists it, so an
+          # older one, listed here too, would break updating for anyone who skipped a version.
+          $index = Get-Content packages/releases.win.json -Raw | ConvertFrom-Json
+          $index.Assets = @($index.Assets | Where-Object Version -eq $env:VERSION)
+          if (-not ($index.Assets | Where-Object Type -eq 'Full')) { throw 'the update index has no full package' }
+          foreach ($a in $index.Assets) { if (-not (Test-Path "dist/$($a.FileName)")) { throw "missing $($a.FileName)" } }
+          $index | ConvertTo-Json -Depth 5 -Compress | Set-Content dist/releases.win.json
+          Get-ChildItem dist | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+
+      - name: Create draft release
         shell: pwsh
         run: |
           $notes = @"
@@ -66,9 +107,10 @@ jobs:
 
           | File | Use it if |
           |---|---|
-          | **Halcyon-$env:VERSION-win-x64.zip** | You're not sure. Runs on any 64-bit Windows 10/11, nothing else to install. |
-          | Halcyon-$env:VERSION-win-x64-small.zip | You already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Much smaller. |
+          | **Halcyon-$env:VERSION-Setup.exe** | You're not sure. Installs Halcyon for you alone (no administrator needed) and keeps it up to date. |
+          | Halcyon-$env:VERSION-win-x64.zip | You'd rather not install anything. Unzip it and run ``Halcyon.exe``. |
+          | Halcyon-$env:VERSION-win-x64-small.zip | The same, if you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Much smaller. |
 
-          Unzip anywhere and run ``Halcyon.exe``. The build isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
+          For 64-bit Windows 10 and 11. The ``.nupkg`` and ``.json`` files are for the updater. Halcyon isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**.
           "@
-          gh release create $env:TAG dist/*.zip --title "Halcyon $env:VERSION" --notes $notes --generate-notes --verify-tag
+          gh release create $env:TAG (Get-ChildItem dist -File).FullName --draft --title "Halcyon $env:VERSION" --notes $notes --generate-notes --verify-tag
