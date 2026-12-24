@@ -90,6 +90,8 @@ internal sealed partial class BrowserTab : ObservableObject
 
     /// <summary>The window (view model) this tab lives in. Set when the tab is added to a window.</summary>
     public IBrowserShell? Owner { get; set; }
+    /// <summary>The tab whose link opened this one (the next one from it goes after this).</summary>
+    public BrowserTab? OpenedBy { get; set; }
     /// <summary>A private-window tab: in-memory profile; nothing goes to history, favicons, downloads or the session.</summary>
     public bool IsPrivate => Owner?.IsPrivate == true;
 
@@ -151,13 +153,14 @@ internal sealed partial class BrowserTab : ObservableObject
         _prepared = scripts;
     }
 
-    /// <summary>Registers the vault and appearance scripts on a fresh engine, before any page loads.</summary>
+    /// <summary>Registers the vault, link and appearance scripts on a fresh engine, before any page loads.</summary>
     internal static async Task<PreparedScripts> PrepareScriptsAsync(CoreWebView2 core)
     {
         var appearance = WebAppearance.Script();
         var ids = await Task.WhenAll(core.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript),
+                                     core.AddScriptToExecuteOnDocumentCreatedAsync(LinkScript),
                                      core.AddScriptToExecuteOnDocumentCreatedAsync(appearance));
-        return new PreparedScripts(appearance, ids[1]);
+        return new PreparedScripts(appearance, ids[2]);
     }
 
     /// <summary>Starts the engine for a view that's in the visual tree: a private window's views get the in-memory profile.</summary>
@@ -188,8 +191,9 @@ internal sealed partial class BrowserTab : ObservableObject
             if (p.Appearance == WebAppearance.Script()) core.Profile.PreferredColorScheme = WebAppearance.ColorScheme;
             else await RefreshAppearanceAsync();
         }
-        // Both before the first page, and at the same time rather than one after the other.
-        else await Task.WhenAll(core.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript), RefreshAppearanceAsync());
+        // All before the first page, and at the same time rather than one after the other.
+        else await Task.WhenAll(core.AddScriptToExecuteOnDocumentCreatedAsync(VaultService.PageScript),
+                                core.AddScriptToExecuteOnDocumentCreatedAsync(LinkScript), RefreshAppearanceAsync());
         PerfLog.Stage(this, "scripts");
         if (navigate && _pendingUrl is not null) Navigate(_pendingUrl);
         _pendingUrl = null;
@@ -247,8 +251,9 @@ internal sealed partial class BrowserTab : ObservableObject
         core.WebMessageReceived += (_, e) =>
         {
             if (InternalPages.IsInternal(e.Source)) PageBridge.Handle(this, e);
-            else VaultService.OnPageMessage(this, e); // websites can only report their own login forms
+            else if (!TakeBackgroundClick(e)) VaultService.OnPageMessage(this, e); // websites can only report their own login forms
         };
+        core.FrameCreated += (_, e) => WatchFrame(e.Frame);
         core.ProcessFailed += OnProcessFailed;
         core.DownloadStarting += (_, _) => _downloadInNavigation = true;
         core.ScriptDialogOpening += (_, e) => WebUi.OnScriptDialog(this, e);

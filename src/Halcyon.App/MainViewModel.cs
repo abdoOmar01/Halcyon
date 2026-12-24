@@ -190,7 +190,11 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         var deferral = e.GetDeferral();
         try
         {
-            var tab = AddTab(new BrowserTab(e.Uri), background: false, Tabs.IndexOf(source) + 1, create: false);
+            var background = source.OpensInBackground();
+            var index = Tabs.IndexOf(source) + 1;
+            // Several links opened in the background line up in the order you clicked them.
+            while (background && index < Tabs.Count && Tabs[index].OpenedBy == source) index++;
+            var tab = AddTab(new BrowserTab(e.Uri) { OpenedBy = source }, background, index, create: false);
             if (AttachView is not null) await AttachView(tab, false);
             if (tab.Core is { } core) { e.NewWindow = core; e.Handled = true; }
         }

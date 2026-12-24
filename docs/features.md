@@ -110,6 +110,7 @@ Halcyon doesn't restyle websites' own designs, because overriding their CSS brea
 | Ctrl+T / Ctrl+W / Ctrl+Shift+T | New tab / close tab / reopen closed tab |
 | Ctrl+N / Ctrl+Shift+N | New window / new private window |
 | Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1…9 | Switch tabs |
+| Ctrl+click or middle-click a link | Open it in a tab behind this one (Ctrl+Shift+click: in front) |
 | Ctrl+L, Alt+D, F6 | Focus the address bar |
 | Alt+← / Alt+→, Alt+Home | Back / forward, home |
 | F5, Ctrl+R / Ctrl+F5 | Reload / reload without cache |
