@@ -43,6 +43,14 @@ To publish a release:
 - Neither the builds nor the update packages are signed yet. Updates are trusted because they come from this repository's releases over HTTPS, and are checked against the SHA checksum listed there. Whoever can publish a release here can update every installed copy.
 - To test updating without GitHub, pack two versions with another `--packId`, install the older one, and start it with `HALCYON_UPDATE_SOURCE` set to the folder with the packages (and `HALCYON_DATA_DIR` set to a scratch profile).
 
+### Default browser
+
+`Services/DefaultBrowser.cs` registers an installed copy with Windows, for the current user only, from Velopack's install and update hooks, and takes it back before uninstalling. It writes three things under `HKEY_CURRENT_USER\Software`: `Classes\HalcyonHTML`, `Clients\StartMenuInternet\Halcyon`, and the value `Halcyon` in `RegisteredApplications`.
+
+- Windows starts Halcyon with `--open-link "address"`. Any website or app can cause that, so `Halcyon.Core/LinkArgument.cs` only lets web addresses and local `.htm`/`.html` files through, and ignores everything after the address.
+- The names come from the installer's id. A test package with another `--packId` registers under that id, next to the real one.
+- To try a link by hand, use `Halcyon.exe --open-link "https://example.com"`, with `HALCYON_DATA_DIR` set as below. A link opened through Windows uses your normal profile unless the program that opens it has that variable too.
+
 User data lives in `%LOCALAPPDATA%\Halcyon`: `settings.json`, `session.json`, `halcyon.db`, the filter-list cache and the WebView2 profile.
 
 ## Code layout
@@ -55,7 +63,7 @@ src/Halcyon.App/
   Browser/         BrowserTab (one WebView2 per tab), PageBridge (RPC for internal pages)
   Services/        AdBlocker, DownloadManager, ThemeManager, SingleInstance
   Interop/Dwm.cs   Acrylic backdrop, rounded corners, maximized-inset fix
-  Pages/           halcyon://newtab, history, bookmarks, downloads, settings (HTML/CSS/JS)
+  Pages/           halcyon://newtab, welcome, settings and the rest (HTML/CSS/JS; setup.* is shared by those two)
   Filters/         starter.txt: a tiny built-in list used until EasyList downloads
 tests/Halcyon.Core.Tests/
 ```

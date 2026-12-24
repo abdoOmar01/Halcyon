@@ -76,12 +76,14 @@ The full list. For the short version, see the [README](../README.md).
 
 ## Installing and updating
 
+- **Welcome page** (`halcyon://welcome`): shown once on a new profile. Pick a theme, bring over bookmarks and history, choose a search engine and the default browser, or skip it all.
+- **Default browser** (installed copies): Windows lists Halcyon under Default apps for web links and `.htm`/`.html` files, and Settings says whether it's the default. **Make default…** opens the right page of Windows Settings, because Windows only lets you make that choice yourself. Links from other apps can open websites and web pages saved on this PC, never Halcyon's own pages.
 - An installer that needs no administrator rights, next to the zips. Uninstalling keeps your bookmarks, history and passwords.
 - Installed copies look for a new version on GitHub once a day and download it in the background. A dot on the menu button says it's ready: **Restart to update** brings back every window and tab, or it goes in when you close Halcyon. There's a switch and a **Check now** button in Settings (`Services/Updater.cs`).
 
 ## Settings
 
-- Settings page: theme, search engine, home page, session restore, tab sleeping, download folder, clear data
+- Settings page: theme, search engine, default browser, home page, session restore, tab sleeping, download folder, clear data
 
 ## Speed and memory
 

@@ -65,6 +65,7 @@ Get the latest version from [**Releases**](../../releases/latest). They all hold
 
 - **"Windows protected your PC"?** The builds aren't code-signed yet. Choose **More info → Run anyway**.
 - **Updates:** an installed Halcyon downloads new versions in the background and puts them in when you restart or close it. You can turn this off in Settings. With a zip, close Halcyon and replace the folder with the new one, keeping `Pages` and `Filters` next to `Halcyon.exe`.
+- **Default browser (from version 0.3.1):** once it's installed, choose **Make default…** on the welcome page or in Settings, then pick Halcyon in Windows Settings. Zip copies can't be the default.
 - **Your data stays put.** Bookmarks, history and passwords live in `%LOCALAPPDATA%\Halcyon`, apart from the program. Updating leaves them alone, and so does uninstalling: delete that folder yourself if you want them gone.
 - **On Windows 10,** the installer adds the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it's missing. With a zip, get it yourself if Halcyon asks. Windows 11 already has it.
 
@@ -92,7 +93,7 @@ Halcyon is WPF on .NET 10, with WebView2 (Chromium) for the pages. The [develope
 
 ## Roadmap
 
-1. **Easy to install and keep up to date:** default-browser support, signed builds, winget, a first-run welcome
+1. **Easy to install and keep up to date:** signed builds, winget, a local crash log
 2. **Daily-driver polish:** dragging tabs between windows, Snap Layouts, remembered zoom, tab search, accessibility
 3. **Privacy depth:** fuller filter-list support and an outside review of the password vault
 
