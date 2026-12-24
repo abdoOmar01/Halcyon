@@ -54,6 +54,9 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($b in $builds) {
             $out = "publish/$($b.Name)"
+            # Start clean: a self-contained single file keeps its precompiled code in one shared file, and a later build
+            # that reuses the rest of it crashes at start (the small zips of 0.1.0 and 0.2.0 did).
+            Remove-Item src/Halcyon.App/obj/Release/net10.0-windows/win-x64/R2R -Recurse -Force -ErrorAction Ignore
             dotnet publish src/Halcyon.App -c Release -r win-x64 "-p:SelfContained=$($b.SelfContained)" "-p:Version=$env:VERSION" -o $out
             if ($LASTEXITCODE) { throw "publish failed: $($b.Name)" }
             Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $out
@@ -72,6 +75,7 @@ jobs:
           dotnet tool install -g vpk --version $env:VPK_VERSION
           if ($LASTEXITCODE) { throw 'installing vpk failed' }
           $out = 'publish/installer'
+          Remove-Item src/Halcyon.App/obj/Release/net10.0-windows/win-x64/R2R -Recurse -Force -ErrorAction Ignore # see above
           dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -p:PublishSingleFile=false "-p:Version=$env:VERSION" -o $out
           if ($LASTEXITCODE) { throw 'publish failed: installer' }
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $out
@@ -98,6 +102,20 @@ jobs:
           foreach ($a in $index.Assets) { if (-not (Test-Path "dist/$($a.FileName)")) { throw "missing $($a.FileName)" } }
           $index | ConvertTo-Json -Depth 5 -Compress | Set-Content dist/releases.win.json
           Get-ChildItem dist | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+
+      # Each build must start, and still be running after 15 seconds, on a profile of its own.
+      - name: Start each build
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem publish/*/Halcyon.exe) {
+            $env:HALCYON_DATA_DIR = Join-Path $env:RUNNER_TEMP "start-$(Get-Random)"
+            $p = Start-Process $exe.FullName -PassThru
+            $null = $p.Handle # keeps the exit code readable
+            if ($p.WaitForExit(15000)) { throw "$exe stopped by itself (exit code 0x$('{0:X8}' -f $p.ExitCode))" }
+            taskkill /PID $p.Id /T /F | Out-Null
+            "$exe starts"
+          }
+          exit 0
 
       - name: Create draft release
         shell: pwsh

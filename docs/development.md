@@ -24,6 +24,8 @@ dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -o pu
 
 > Use `-p:SelfContained=…` and not `--self-contained false`: with this project the CLI flag still produced a self-contained build.
 
+> After a self-contained build, delete `src/Halcyon.App/obj/Release/net10.0-windows/win-x64/R2R` before a framework-dependent one. It reuses parts of the first otherwise, and crashes at start.
+
 To publish a release:
 
 1. Set `<Version>` in `src/Halcyon.App/Halcyon.App.csproj`, then push a matching tag (`git tag v0.3.0` and `git push origin v0.3.0`).
