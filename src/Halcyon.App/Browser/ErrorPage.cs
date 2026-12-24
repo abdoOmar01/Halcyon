@@ -19,6 +19,9 @@ internal static class ErrorPage
     private const string Hourglass =
         """<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M8 3c0 4.5 4 6 4 9s-4 4.5-4 9M16 3c0 4.5-4 6-4 9s4 4.5 4 9"/><path d="M10 19.2c.6-1 1.3-1.5 2-1.5s1.4.5 2 1.5z" fill="white" stroke-width="1.2"/></svg>""";
 
+    private const string Broken =
+        """<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v4l-3 2-3-2-3 2-3-2-2 1.4V4a1 1 0 0 1 1-1z"/><path d="M5 17.5l2-1.3 3 2 3-2 3 2 3-2V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></svg>""";
+
     /// <summary>Statuses that mean "nothing went wrong, the navigation just didn't finish" — keep quiet.</summary>
     public static bool ShouldShow(CoreWebView2WebErrorStatus status) =>
         status is not (CoreWebView2WebErrorStatus.OperationCanceled or CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired
@@ -74,6 +77,12 @@ internal static class ErrorPage
             $"{host} doesn't offer a secure (HTTPS) connection, so others on the network could see or change what you send and receive there. Halcyon hasn't connected to it.",
             Lock, url, secureUrl, "Try the secure version", extra, "HTTPS-only mode · Settings → Privacy & security");
     }
+
+    /// <summary>A page that crashed again right after being reloaded. Shown at the page's own address, its button reloads in place.</summary>
+    public static string BuildCrashed(string url, bool atItsAddress) =>
+        Fill("This page crashed",
+            "Halcyon reloaded it, and it crashed again. Your other tabs are fine. You can try once more, or come back to it later.",
+            Broken, url, atItsAddress ? "javascript:location.reload()" : url, "Reload", "", "The page's process stopped");
 
     private static string Fill(string title, string message, string icon, string url, string retry, string retryText, string extra, string code)
     {

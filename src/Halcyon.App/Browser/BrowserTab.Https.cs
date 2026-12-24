@@ -1,4 +1,3 @@
-using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Threading;
@@ -159,11 +158,7 @@ internal sealed partial class BrowserTab
     private bool TryServeInsecureWarning(CoreWebView2WebResourceRequestedEventArgs e)
     {
         if (_insecure is not { } w || e.ResourceContext != CoreWebView2WebResourceContext.Document || e.Request.Uri != w.Url) return false;
-        var html = ErrorPage.BuildInsecure(w.Url, HttpsOnly.Upgrade(w.Url), ContinuePrefix + w.Token);
-        e.Response = AppServices.WebEnv.CreateWebResourceResponse(
-            new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)), 200, "OK",
-            "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
-            + "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:");
+        e.Response = OwnPage(ErrorPage.BuildInsecure(w.Url, HttpsOnly.Upgrade(w.Url), ContinuePrefix + w.Token));
         return true;
     }
 

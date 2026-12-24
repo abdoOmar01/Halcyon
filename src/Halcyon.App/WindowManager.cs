@@ -76,6 +76,43 @@ internal static class WindowManager
         else target.HandleExternalLaunch(url);
     }
 
+    // ---- Engine ----------------------------------------------------------------------------------
+
+    private static readonly RetryLimit EngineRestarts = new(3, TimeSpan.FromMinutes(1));
+    private static bool _restartingEngine;
+
+    /// <summary>
+    /// The engine's main process ended, taking every page with it. Each tab reports it, so the first report does the
+    /// work for all: new views, starting with the tab showing in each window.
+    /// </summary>
+    public static void EngineExited()
+    {
+        if (_restartingEngine) return;
+        _restartingEngine = true;
+        Application.Current.Dispatcher.BeginInvoke(async () =>
+        {
+            try
+            {
+                AppServices.Downloads.EngineExited();
+                foreach (var w in Open_.ToList()) w.DropEngine();
+                if (!EngineRestarts.TryAgain(DateTime.UtcNow))
+                    Controls.AeroDialog.Show(_lastActive ?? Open_.FirstOrDefault(), new()
+                    {
+                        Heading = "The web engine keeps stopping", Icon = "IconInfo", OkText = "Try again", CancelText = null,
+                        Message = "Your tabs are safe. If this goes on, restarting Windows or updating Microsoft Edge WebView2 may help.",
+                    });
+                await AppServices.InitWebAsync();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or WebView2RuntimeNotFoundException) { }
+            finally { _restartingEngine = false; }
+            foreach (var w in Open_.ToList())
+            {
+                try { await w.RestartEngineAsync(); }
+                catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or WebView2RuntimeNotFoundException) { }
+            }
+        });
+    }
+
     // ---- Session -------------------------------------------------------------------------------
 
     /// <summary>Something changed: save in a couple of seconds (bursts of changes make one write).</summary>

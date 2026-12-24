@@ -254,7 +254,8 @@ internal sealed partial class BrowserTab : ObservableObject
             else if (!TakeBackgroundClick(e)) VaultService.OnPageMessage(this, e); // websites can only report their own login forms
         };
         core.FrameCreated += (_, e) => WatchFrame(e.Frame);
-        core.ProcessFailed += OnProcessFailed;
+        var view = View!;
+        core.ProcessFailed += (_, e) => OnProcessFailed(view, e); // BrowserTab.Crashes.cs
         core.DownloadStarting += (_, _) => _downloadInNavigation = true;
         core.ScriptDialogOpening += (_, e) => WebUi.OnScriptDialog(this, e);
         core.BasicAuthenticationRequested += (_, e) => WebUi.OnBasicAuth(this, e);
@@ -269,7 +270,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        if (TryServeInsecureWarning(e)) return;
+        if (TryServeInsecureWarning(e) || TryServeCrashPage(e)) return;
         var uri = e.Request.Uri;
         if (InternalPages.IsInternal(uri))
         {
@@ -417,6 +418,7 @@ internal sealed partial class BrowserTab : ObservableObject
             return;
         }
         _hostNavigationUrl = null;
+        _crashPageShown = false;
         _blockHits.Clear();
         if (_enginePagesFor is not null && !e.IsRedirected && e.Uri != _enginePagesFor && Core is { } c)
         {
@@ -659,7 +661,7 @@ internal sealed partial class BrowserTab : ObservableObject
         // else: an older navigation finishing while the remembered page loads; wait for ours.
         if (HandleUpgradeCompleted(e)) return; // the secure version failed: the warning page is on its way
         if (e.IsSuccess && Uri.TryCreate(core.Source, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && !IsInternal
-            && !IsShowingInsecureWarning(core.Source))
+            && !IsShowingInsecureWarning(core.Source) && !_crashPageShown)
         {
             if (!IsPrivate) AppServices.Db.History.AddVisit(core.Source, core.DocumentTitle ?? "");
             _ = ProbeReaderAsync();
@@ -731,7 +733,7 @@ internal sealed partial class BrowserTab : ObservableObject
     {
         var t = Core?.DocumentTitle;
         Title = string.IsNullOrWhiteSpace(t) ? (Host ?? "New Tab") : t;
-        if (!IsPrivate && !IsInternal && !string.IsNullOrWhiteSpace(t) && Url.StartsWith("http")) AppServices.Db.History.UpdateTitle(Url, t);
+        if (!IsPrivate && !IsInternal && !_crashPageShown && !string.IsNullOrWhiteSpace(t) && Url.StartsWith("http")) AppServices.Db.History.UpdateTitle(Url, t);
         _ = SyncHistoryAsync(); // so the saved back/forward list carries real page titles
     }
 
@@ -753,17 +755,6 @@ internal sealed partial class BrowserTab : ObservableObject
         catch (Exception ex) when (ex is IOException or NotSupportedException or System.Runtime.InteropServices.COMException or FileFormatException)
         {
             Favicon = null;
-        }
-    }
-
-    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
-    {
-        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive
-            or CoreWebView2ProcessFailedKind.FrameRenderProcessExited)
-        {
-            IsLoading = false;
-            Title = "Page crashed — reloading";
-            Core?.Reload();
         }
     }
 

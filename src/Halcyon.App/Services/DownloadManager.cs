@@ -222,6 +222,16 @@ internal sealed class DownloadManager
         }
     }
 
+    /// <summary>The web engine stopped, and running downloads with it.</summary>
+    public void EngineExited()
+    {
+        foreach (var item in Items.Where(i => i.IsActive).ToList())
+        {
+            item.State = "Interrupted";
+            if (!_private.Contains(item)) _db.Downloads.Update(item.Id, item.State, item.Total);
+        }
+    }
+
     public void ClearFinished()
     {
         _db.Downloads.ClearFinished();
