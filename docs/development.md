@@ -1,0 +1,75 @@
+# Developing Halcyon
+
+How to build, test and debug Halcyon, and where things are. To contribute, start with [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Build and run
+
+Requires the .NET 10 SDK and the WebView2 Runtime (preinstalled on Windows 11).
+
+```powershell
+dotnet build
+dotnet test                       # core logic: omnibox, filter engine, storage
+dotnet run --project src/Halcyon.App
+```
+
+### Release builds
+
+```powershell
+# ~5 MB exe; needs the .NET 10 Desktop Runtime on the target machine
+dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=false -o publish
+
+# ~65 MB compressed single exe; no .NET install needed
+dotnet publish src/Halcyon.App -c Release -r win-x64 -p:SelfContained=true -o publish
+```
+
+> Use `-p:SelfContained=…` and not `--self-contained false`: with this project the CLI flag still produced a self-contained build.
+
+To publish a release, set `<Version>` in `src/Halcyon.App/Halcyon.App.csproj`, then push a matching tag (`git tag v0.2.0` and `git push origin v0.2.0`). `.github/workflows/release.yml` runs the tests, builds both zips and attaches them to a new GitHub Release.
+
+User data lives in `%LOCALAPPDATA%\Halcyon`: `settings.json`, `session.json`, `halcyon.db`, the filter-list cache and the WebView2 profile.
+
+## Code layout
+
+```
+design/            tokens.json (palette, radii, gloss) + the app icon and the script that draws it
+src/Halcyon.Core/     UI-free logic: Omnibox, FilterEngine, SQLite repos, Settings  (unit-tested)
+src/Halcyon.App/
+  Themes/          Aero.xaml (control templates, icons) + Sky/Aqua/Amethyst/Night palettes
+  Browser/         BrowserTab (one WebView2 per tab), PageBridge (RPC for internal pages)
+  Services/        AdBlocker, DownloadManager, ThemeManager, SingleInstance
+  Interop/Dwm.cs   Acrylic backdrop, rounded corners, maximized-inset fix
+  Pages/           halcyon://newtab, history, bookmarks, downloads, settings (HTML/CSS/JS)
+  Filters/         starter.txt: a tiny built-in list used until EasyList downloads
+tests/Halcyon.Core.Tests/
+```
+
+## Internal pages
+
+**Internal pages** are plain HTML on Halcyon's own `halcyon:` scheme, one origin per page as in Chrome: `halcyon://settings/` is `Pages/settings.html`, and shared files such as `aero.css` load from under it. Halcyon serves them itself (`BrowserTab.InternalFileResponse`, `Cache-Control: no-store`, confined to `Pages/`), so an update never leaves stale scripts in the HTTP cache, and writes the theme into each page as it goes out, so there's no flash of the wrong colours. Being a scheme of their own, not an https site, they get no SmartScreen lookups (those used to add about 2 s to every internal page), no ad-block styles, and no extensions. They talk to the host through `halcyon.call(type, args)` in `Pages/halcyon.js`, and only messages from `halcyon://` pages are accepted. Web pages can't navigate to them, frame them, or load their files. Addresses saved by Halcyon 0.1 (`https://halcyon.local/…`) are moved over on first start (`Halcyon.Core/InternalUrlMigration.cs`).
+
+## Testing alongside your own browsing
+
+- `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
+- `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
+- `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
+- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
+
+## Debugging
+
+These environment variables each take a file path and write a log there:
+
+| Variable | Logs |
+|---|---|
+| `HALCYON_BLOCK_LOG` | Every blocked request |
+| `HALCYON_HISTORY_LOG` | Back/forward bookkeeping, step by step |
+| `HALCYON_MENU_LOG` | The engine's right-click menu item names (to extend `WebUi.IconFor`) |
+| `HALCYON_PERF_LOG` | How long each new tab takes, stage by stage (above) |
+| `HALCYON_SOUND_LOG` | Each sound effect played |
+
+`HALCYON_VAULT_PATH` isn't a log: it points the password vault at another file.
+
+### The blocker
+
+Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
+
+The blocker understands host rules (`||host^`, optionally with a plain path prefix like `||host/ads/`), hosts-file lines, `@@` exceptions, `$third-party` and simple element hiding. Rules with wildcards inside the path, regexes, `$domain=` and similar options, procedural element hiding and scriptlets are skipped. Resource-type options such as `$script` or `$image` are treated as "any type".

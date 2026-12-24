@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/abdoOmar01/Halcyon/security/advisories/new
+    about: Please report anything that could put people's data at risk privately, not as an issue.

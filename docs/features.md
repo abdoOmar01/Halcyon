@@ -1,0 +1,118 @@
+# Everything Halcyon does
+
+The full list. For the short version, see the [README](../README.md).
+
+## Tabs and windows
+
+- Tabs in the title bar that shrink to fit, middle-click to close, Ctrl+Tab / Ctrl+1…9, reopen closed tab, popups open as real tabs (so `window.opener` / OAuth flows work)
+- Drag to reorder: tabs along the strip, or cards in the Tab Overview; the others slide aside as you go (`Controls/TabDragReorder.cs`)
+- Pinned tabs (right-click → Pin tab): kept first, shown as small icon-only tabs (with a pin badge in the Tab Overview), and remembered across restarts
+- Two tab layouts (Settings → Tab layout):
+  - **Classic:** tab strip in the title bar.
+  - **Compact:** a single top bar. The Halcyon orb (or Ctrl+Shift+A) opens the **Tab Overview**: every tab as a glass card with a page snapshot. Clicking a card zooms it to fill the window.
+- Back/forward history per tab survives restarts and Ctrl+Shift+T (WebView2 can't restore history, so Halcyon keeps its own copy: `Halcyon.Core/TabHistory.cs`, unit-tested). While Halcyon runs, Back/Forward use the browser's own history. After a restart, stepping past it loads the remembered page and trims the browser's list to match.
+- Multiple windows (Ctrl+N). Every window is saved a couple of seconds after any change, so a crash or power cut loses almost nothing; windows reopen where they were, maximized or not.
+- Private windows (Ctrl+Shift+N): a deep violet window with an in-memory profile. Nothing goes to history, the session, the favicon cache or the downloads list, and its cookies and site data vanish when the last private window closes.
+- Single instance: launching `Halcyon.exe <url>` opens a tab in the window you used last
+- Tab icons: site icons are remembered (`%LOCALAPPDATA%\Halcyon\Favicons`), so restored tabs show them before loading; Halcyon's own pages get glossy orb icons that follow the theme
+
+## Address bar and New Tab page
+
+- Omnibox: tells URLs from searches, suggests from history and bookmarks, Ctrl+Enter for `www.….com`, Alt+Enter for a new tab
+- Search suggestions from your search engine (Google, Bing, DuckDuckGo or Brave; Startpage has none) in the address bar and the New Tab search box. What you type is sent to the engine, so there's a switch for it in Settings.
+- On the New Tab page the toolbar's address box steps aside: the page's own search box takes over (Ctrl+L focuses it), and the empty bar still drags the window.
+
+## Menus and sound
+
+- Icons on every menu item: the main menu, tab and bookmark menus, the text-box menus, and the page right-click menu (`WebUi.IconFor` maps the engine's item names; set `HALCYON_MENU_LOG` to a file path to list them)
+- Sound effects, soft and short (peak about −18 dBFS), synthesized in code (`Halcyon.Core/SoundSynth.cs`) rather than shipped as files: a pop for each bubble on the New Tab page (Web Audio in the page, pitched by bubble size), a chime when a download finishes, a swish as the Tab Overview opens and closes, and a tick when you close a tab (not when a page closes itself). Off switch in Settings → Look & feel. Set `HALCYON_SOUND_LOG` to a file path to log each one played.
+
+## Bookmarks and history
+
+- Bookmarks with a bookmarks bar (Ctrl+D), history page (Ctrl+H), both stored in SQLite
+  - **Folders**: a folder on the bar drops down a glass menu of what's in it, with subfolders as submenus and "Open all in new tabs". The Bookmarks page (Ctrl+Shift+O) opens folders with a path to step back through, makes new ones, renames, edits addresses, and moves things with drag and drop or a "Move to…" list. Its search covers every folder.
+
+## Your data
+
+- **Your data** (Settings → Your data, or `halcyon://settings#data`):
+  - **Bring over from another browser**: Chrome, Edge, Brave, Vivaldi, Opera (and GX), Chromium, Firefox, LibreWolf, Waterfox and Floorp profiles are found on their own. Bookmarks land in an "Imported from …" folder with their folders kept, and the last 20,000 pages of history are added without duplicates. The other browser's files are only read; its databases are copied first, since it may have them open. Passwords come over as a CSV through the Passwords page.
+  - **Bookmarks files**: imports and exports the bookmarks.html format every browser uses. Bookmarklets (`javascript:`) and other non-web links in an imported file are left out.
+  - **Exports**: history as a spreadsheet (page titles that look like formulas are made safe), settings as JSON.
+  - **Back up everything** into one `.halcyon-backup` file: bookmarks, history, downloads list, settings, open tabs and the password vault (still locked with its master password). Cookies and sign-ins aren't included. **Restore** shows what the backup will replace, then restarts Halcyon into it, keeping the replaced files in a `before-restore` folder. Only the known files are ever taken from a backup.
+  - The code: `Halcyon.Core/BookmarkHtml.cs`, `BrowserImport.cs`, `Backup.cs`, and `Services/YourData.cs` in the app.
+
+## Password vault
+
+- **Password vault**, Halcyon's own instead of the engine's hidden store:
+  - One encrypted file (`vault.hcv`: AES-256-GCM, key from your master password via PBKDF2-SHA256, 600k rounds). Sites and usernames are encrypted too. There's no recovery: forget the master password and the vault is gone.
+  - Signing in to a site offers to save or update the login from a **key button** in the address bar, with "Never for this site". Private windows never save.
+  - With one login for a site it fills by itself (switchable); with several, the key button lists them. Logins fill only on their own site (same host, `www.` or not, and port; an http login may be used on https, never the reverse).
+  - Sign-up and change-password forms get "Use a strong password" instead.
+  - `halcyon://passwords` (☰ → Passwords): search, show, copy (the clipboard is cleared after 30 s), edit, delete, a generator, options, change master password.
+  - **Import** CSV exports from Chrome, Edge, Brave, Firefox or Bitwarden. **Export** a CSV every password manager imports; it asks for the master password again and warns that the file isn't encrypted.
+  - Passwords the engine saved before the vault existed are brought over when you create it (`Halcyon.Core/EdgeLoginImport.cs`).
+  - Websites can only report their own login forms. Nothing secret is ever sent to a page, except filling the login's own site after you choose it (or by itself, when there's exactly one).
+  - For testing, `HALCYON_VAULT_PATH` points the vault at another file.
+
+## Privacy and security
+
+- **Privacy & security** (Settings → Privacy & security):
+  - **No AI.** The engine's AI features that can reach pages or menus are switched off by name: the built-in AI web APIs, on-device language models, "Help me write"/rewrite, and Copilot entries in menus, the PDF viewer and DevTools (`Halcyon.Core/EngineFlags.cs`; each name was checked against the installed runtime).
+  - **HTTPS-only mode** (on by default). An `http://` address loads over HTTPS instead. If the secure version fails or doesn't answer within 10 s, an Aero warning takes the page's place. It's served locally, so nothing goes over plain HTTP until you choose "Continue to the insecure site", which makes an exception for that site and its subdomains. The page's link carries a per-tab secret, so no website can press it for you. Addresses on your own network (localhost, private IPs, `.local`, single-word names) are left alone. The rules are in `Halcyon.Core/HttpsOnly.cs`, the tab side in `Browser/BrowserTab.Https.cs`.
+  - **Microsoft Defender SmartScreen** (on, switchable): phishing and malware warnings, shown on the engine's own red warning page. Without it, the engine holds every program download for a "Keep" click in Edge's download bubble, so with SmartScreen off that bubble is shown for programs.
+  - Opening a downloaded program (`.exe`, `.msi`, `.bat`, scripts…) always asks first, with "Don't open" as the default.
+  - Tracking prevention: Balanced or Strict.
+  - Notification requests are turned down without asking unless you allow sites to ask.
+  - Clear on exit: history, cookies and site data, cache, and the downloads list, when the last normal window closes. The vault is never cleared.
+  - Settings → About lists Halcyon's promise and everything that goes over the network.
+- Ad and tracker blocking: EasyList + EasyPrivacy, refreshed weekly, plus element hiding and a per-site on/off shield
+
+## Downloads
+
+- Downloads: Halcyon's own glass flyout and downloads page (Ctrl+J), with pause, resume, cancel, open and show-in-folder
+  - Running downloads show their speed and time left ("4.9 MB of 8 MB · 476 KB/s · 7 s left"), smoothed so the numbers don't jump (`Halcyon.Core/DownloadSpeed.cs`).
+
+## Settings
+
+- Settings page: theme, search engine, home page, session restore, tab sleeping, download folder, clear data
+
+## Speed and memory
+
+- Light on memory:
+  - restored tabs load only when you open them
+  - background tabs go to sleep after N minutes (`TrySuspendAsync`)
+  - one shared browser process
+- Quick to open tabs: each window keeps one spare engine view ready (started, page scripts in, nothing loaded), made when the window is idle. The next tab or popup takes it, so Halcyon's own pages open in about 0.3–0.5 s. It costs one small renderer process, about 20 MB per window.
+
+## Aero on websites
+
+Halcyon doesn't restyle websites' own designs, because overriding their CSS breaks pages. Instead it takes over everything the *browser* draws:
+
+- **Glass popups:** alert/confirm/prompt, "leave this page?", HTTP sign-in, and permission prompts (camera, mic, location…) are Halcyon's own glass dialogs (`Controls/AeroDialog`). Remembered permissions are listed in Settings and can be reset there.
+- **Right-click menu:** rebuilt as a glass WPF menu from the engine's items (`Browser/WebUi.cs`), with "Open link in new tab".
+- **Find bar:** Ctrl+F / F3 opens a glass find bar, using the WebView2 Find API with Edge's own find UI suppressed.
+- **Site info:** the padlock opens a glass flyout:
+  - whether the connection is secure, with the certificate's subject, issuer, expiry and protocol (from Chromium's security state over CDP)
+  - the site's ad-block switch and its cookie count
+  - the permissions you've given or refused it, each with a reset
+  - **Clear site data:** cookies, storage, cache and service workers for that site, then a reload
+- **Link status:** hovering a link shows its address in a small glass pill at the bottom of the page instead of Edge's grey box. It moves to the other corner if the pointer is in the way.
+- **Error pages:** "can't reach this site" pages are Aero (`Browser/ErrorPage.cs`). They're written into the failed document, so the address bar keeps the real URL and Back/Reload behave normally.
+- **Aero touches:** glossy scrollbars, plus theme-coloured checkboxes, sliders and selection (`Services/WebAppearance.cs`). These sit in a CSS `@layer`, so any site that styles them itself keeps its own look. You can turn them off in Settings.
+- **Dark mode follows the theme:** sites that support `prefers-color-scheme` render dark under Night and light otherwise, or follow Windows if you choose that.
+- **Reader view (F9 or the book icon):** articles are extracted with Mozilla's Readability (Apache-2.0, `Pages/vendor`) and re-rendered fully in Aero at `halcyon://reader`. The article HTML is sanitized, then shown in a sandboxed iframe that can't run scripts, under a strict CSP.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+T / Ctrl+W / Ctrl+Shift+T | New tab / close tab / reopen closed tab |
+| Ctrl+N / Ctrl+Shift+N | New window / new private window |
+| Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1…9 | Switch tabs |
+| Ctrl+L, Alt+D, F6 | Focus the address bar |
+| Alt+← / Alt+→, Alt+Home | Back / forward, home |
+| F5, Ctrl+R / Ctrl+F5 | Reload / reload without cache |
+| Ctrl+D, Ctrl+H, Ctrl+J, Ctrl+Shift+O | Bookmark, history, downloads, bookmarks |
+| Ctrl+F / F3, F9 | Find in page, reader view |
+| Ctrl+Shift+A | Tab Overview (arrows, Enter to open, Delete to close, Esc to go back) |
+| Ctrl+P, Ctrl +/−/0, F12 | Print, zoom, dev tools |
