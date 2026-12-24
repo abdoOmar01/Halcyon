@@ -313,6 +313,22 @@
     <p class="status" id="dataStatus" role="status" aria-live="polite"></p>
   </section>
 
+  <section class="glass">
+    <h2>Updates</h2>
+    <div class="field" id="autoUpdateRow" hidden>
+      <label for="autoUpdate">Update Halcyon automatically<small>Looks for a new version on GitHub once a day and downloads it. It's installed when you restart or close Halcyon.</small></label>
+      <div class="switch"><input type="checkbox" id="autoUpdate" data-key="autoUpdate"><span></span></div>
+    </div>
+    <div class="field">
+      <label id="updateStatus" role="status" aria-live="polite"></label>
+      <div class="buttons">
+        <button class="btn" id="updateCheck" hidden>Check now</button>
+        <button class="btn primary" id="updateRestart" hidden>Restart to update</button>
+        <a class="btn" id="updateReleases" target="_blank" hidden>See releases</a>
+      </div>
+    </div>
+  </section>
+
   <section class="glass about">
     <h2 style="color:var(--text)">About Halcyon</h2>
     <div class="promise">
@@ -326,6 +342,7 @@
       <ul>
         <li>What you type in the address bar goes to your search engine, for suggestions. You can turn this off above.</li>
         <li>If SmartScreen is on (above), Microsoft checks the addresses it can't check on this PC, and your downloads.</li>
+        <li>Once a day, an installed Halcyon asks GitHub whether there's a new version, and downloads it from there. You can turn this off above.</li>
         <li>Once a week, Halcyon downloads the EasyList and EasyPrivacy filter lists from easylist.to.</li>
         <li>The web engine, Microsoft Edge WebView2, updates itself through Windows. It sends Microsoft diagnostic data as set in Windows Settings → Privacy &amp; security → Diagnostics &amp; feedback.</li>
       </ul>
@@ -358,6 +375,7 @@
     $('scheme').value = s.colorScheme;
     $('layout').value = s.tabLayout;
     $('restore').checked = s.restoreSession;
+    $('autoUpdate').checked = s.autoUpdate;
     $('suggest').checked = s.searchSuggestions;
     $('suggestInfo').textContent = s.suggestionsAvailable
       ? 'While you type in the address bar or on the new tab page. What you type is sent to your search engine.'
@@ -501,6 +519,32 @@
     finally { btn.disabled = false; }
   });
   loadBrowsers();
+
+  let updateTimer = 0;
+  const refreshUpdate = async (call = 'update.get') => showUpdate(await halcyon.call(call));
+  function showUpdate(u) {
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(refreshUpdate, u.state === 'Checking' || u.state === 'Downloading' ? 400 : 5000);
+    const busy = u.state === 'Checking' || u.state === 'Downloading', zip = u.state === 'NotInstalled', ready = u.state === 'Ready';
+    $('updateStatus').textContent = {
+      NotInstalled: "This copy wasn't installed, so it can't update itself. Get new versions from the releases page.",
+      Idle: u.lastCheck ? `Last checked ${u.lastCheck}.` : 'Not checked yet.',
+      Checking: 'Looking for a new version…',
+      Downloading: `Downloading Halcyon ${u.version}… ${u.progress}%`,
+      Ready: `Halcyon ${u.version} is ready.`,
+      UpToDate: 'You have the latest version.',
+      Failed: `Couldn't update: ${u.error}`,
+    }[u.state];
+    $('autoUpdateRow').hidden = zip;
+    $('updateCheck').hidden = zip || ready;
+    $('updateCheck').disabled = busy;
+    $('updateRestart').hidden = !ready;
+    $('updateReleases').hidden = !zip;
+    $('updateReleases').href = u.releases;
+  }
+  refreshUpdate();
+  $('updateCheck').addEventListener('click', () => refreshUpdate('update.check'));
+  $('updateRestart').addEventListener('click', () => halcyon.call('update.restart'));
 
   halcyon.call('about').then((a) => {
     $('about').innerHTML = `Version ${halcyon.esc(a.version)} · Engine: Microsoft Edge WebView2 ${halcyon.esc(a.engine)}<br>

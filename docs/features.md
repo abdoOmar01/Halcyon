@@ -74,6 +74,11 @@ The full list. For the short version, see the [README](../README.md).
 - Downloads: Halcyon's own glass flyout and downloads page (Ctrl+J), with pause, resume, cancel, open and show-in-folder
   - Running downloads show their speed and time left ("4.9 MB of 8 MB · 476 KB/s · 7 s left"), smoothed so the numbers don't jump (`Halcyon.Core/DownloadSpeed.cs`).
 
+## Installing and updating
+
+- An installer that needs no administrator rights, next to the zips. Uninstalling keeps your bookmarks, history and passwords.
+- Installed copies look for a new version on GitHub once a day and download it in the background. A dot on the menu button says it's ready: **Restart to update** brings back every window and tab, or it goes in when you close Halcyon. There's a switch and a **Check now** button in Settings (`Services/Updater.cs`).
+
 ## Settings
 
 - Settings page: theme, search engine, home page, session restore, tab sleeping, download folder, clear data

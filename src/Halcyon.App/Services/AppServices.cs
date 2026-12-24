@@ -11,6 +11,7 @@ internal static class AppServices
     public static HalcyonDatabase Db { get; private set; } = null!;
     public static AdBlocker AdBlock { get; private set; } = null!;
     public static DownloadManager Downloads { get; private set; } = null!;
+    public static Updater Updater { get; private set; } = null!;
     public static CoreWebView2Environment WebEnv { get; private set; } = null!;
     public static IBrowserShell Shell { get; set; } = null!;
 
@@ -33,6 +34,7 @@ internal static class AppServices
         }
         AdBlock = new AdBlocker(Settings);
         Downloads = new DownloadManager(Db, Settings);
+        Updater = new Updater();
     }
 
     public static async Task InitWebAsync()

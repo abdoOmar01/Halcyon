@@ -9,6 +9,8 @@ public partial class App : Application
 {
     private SingleInstance? _instance;
     private const string AfterRestoreArg = "--after-restore=";
+    /// <summary>Started again by an update: all windows come back, whatever Settings say about reopening tabs.</summary>
+    private const string AfterUpdateArg = "--after-update";
 
     /// <summary>Set when a backup is waiting to be restored: Halcyon starts again as it exits.</summary>
     private static bool _restartAfterExit;
@@ -18,6 +20,17 @@ public partial class App : Application
     {
         _restartAfterExit = true;
         foreach (var w in WindowManager.Windows.ToList()) w.Close();
+    }
+
+    /// <summary>This is the running browser, not a second launch that handed its link over.</summary>
+    private static bool _isBrowser;
+    private static bool _restartForUpdate;
+
+    /// <summary>Closes every window, installs the downloaded update, and starts again with the same windows and tabs.</summary>
+    internal static void RestartForUpdate()
+    {
+        _restartForUpdate = true;
+        WindowManager.CloseAllKeepingSession();
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -67,10 +80,16 @@ public partial class App : Application
             return;
         }
 
-        WindowManager.Start(StartupUrl(e.Args));
+        _isBrowser = true;
+        WindowManager.Start(StartupUrl(e.Args), restoreAnyway: e.Args.Contains(AfterUpdateArg));
         _instance.Listen(args => WindowManager.HandleExternalLaunch(StartupUrl(args)));
-        SessionEnding += (_, _) => WindowManager.SaveNow(); // Windows signing out or shutting down
+        SessionEnding += (_, _) => // Windows signing out or shutting down
+        {
+            WindowManager.SaveNow();
+            AppServices.Updater.WindowsIsEnding();
+        };
         _ = AppServices.AdBlock.LoadAndRefreshAsync();
+        AppServices.Updater.Start();
     }
 
     private static string? StartupUrl(string[] args) => args.FirstOrDefault(a => !a.StartsWith('-'));
@@ -81,6 +100,7 @@ public partial class App : Application
         AppServices.Shutdown();
         if (_restartAfterExit && Environment.ProcessPath is { } exe)
             Process.Start(new ProcessStartInfo(exe, AfterRestoreArg + Environment.ProcessId) { UseShellExecute = false });
+        else if (_isBrowser) AppServices.Updater.InstallOnExit(_restartForUpdate, AfterUpdateArg);
         base.OnExit(e);
     }
 }

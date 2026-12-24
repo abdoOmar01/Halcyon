@@ -11,6 +11,7 @@
     <RootNamespace>Halcyon.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\halcyon.ico</ApplicationIcon>
+    <StartupObject>Halcyon.App.Program</StartupObject>
     <Version>0.2.0</Version>
     <!-- Smaller, faster-starting release builds -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -39,6 +40,8 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <!-- Installer and updates. Keep the vpk version in release.yml the same. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

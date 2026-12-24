@@ -55,18 +55,18 @@ Glossy glass, sky and aqua gradients, soft glows and bubbles. No AI, no account,
 
 ## Download
 
-Get the latest version from [**Releases**](../../releases/latest). Both zips hold the same browser:
+Get the latest version from [**Releases**](../../releases/latest). They all hold the same browser, for 64-bit Windows 10 and 11:
 
 | File | Use it if |
 |---|---|
-| **`Halcyon-x.y.z-win-x64.zip`** (~60 MB) | You're not sure. Runs on any 64-bit Windows 10/11 with nothing else to install. |
-| `Halcyon-x.y.z-win-x64-small.zip` (~2 MB) | You already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). |
-
-Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Halcyon`) and run `Halcyon.exe`. Keep the `Pages` and `Filters` folders next to it.
+| **`Halcyon-x.y.z-Setup.exe`** | You're not sure. Installs with a double-click, no administrator needed, and keeps itself up to date. |
+| `Halcyon-x.y.z-win-x64.zip` (~60 MB) | You'd rather not install anything. Unzip it and run `Halcyon.exe`. |
+| `Halcyon-x.y.z-win-x64-small.zip` (~2 MB) | The same, if you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). |
 
 - **"Windows protected your PC"?** The builds aren't code-signed yet. Choose **More info → Run anyway**.
-- **On Windows 10,** get the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Halcyon says it's missing. Windows 11 already has it.
-- **To update,** close Halcyon and replace the folder with the new one. Your data is safe: it lives in `%LOCALAPPDATA%\Halcyon`.
+- **Updates:** an installed Halcyon downloads new versions in the background and puts them in when you restart or close it. You can turn this off in Settings. With a zip, close Halcyon and replace the folder with the new one, keeping `Pages` and `Filters` next to `Halcyon.exe`.
+- **Your data stays put.** Bookmarks, history and passwords live in `%LOCALAPPDATA%\Halcyon`, apart from the program. Updating leaves them alone, and so does uninstalling: delete that folder yourself if you want them gone.
+- **On Windows 10,** the installer adds the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it's missing. With a zip, get it yourself if Halcyon asks. Windows 11 already has it.
 
 ## Privacy
 
@@ -74,6 +74,7 @@ Apart from the sites you visit, this is all that goes over the network:
 
 - What you type in the address bar goes to your search engine, for suggestions. You can turn this off.
 - If SmartScreen is on, Microsoft checks the addresses it can't check on your PC, and your downloads. You can turn this off too.
+- Once a day, an installed Halcyon asks GitHub whether there's a new version, and downloads it from there. You can turn this off too.
 - Once a week, Halcyon downloads the EasyList and EasyPrivacy filter lists from easylist.to.
 - The web engine, Microsoft Edge WebView2, updates itself through Windows. It sends Microsoft diagnostic data as set in Windows' own privacy settings.
 
@@ -91,7 +92,7 @@ Halcyon is WPF on .NET 10, with WebView2 (Chromium) for the pages. The [develope
 
 ## Roadmap
 
-1. **Easy to install and keep up to date:** an installer with updates, default-browser support, signed builds, winget
+1. **Easy to install and keep up to date:** default-browser support, signed builds, winget, a first-run welcome
 2. **Daily-driver polish:** dragging tabs between windows, Snap Layouts, remembered zoom, tab search, accessibility
 3. **Privacy depth:** fuller filter-list support and an outside review of the password vault
 

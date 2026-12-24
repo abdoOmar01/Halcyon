@@ -76,6 +76,7 @@ public partial class MainWindow : Window
             StartProgressAnimation();
         };
         StateChanged += (_, _) => { UpdateWindowState(); WindowManager.RequestSave(); };
+        WatchForUpdate();
         Closed += (_, _) =>
         {
             DisposeSpare(); // a private window's spare would otherwise keep the private profile alive

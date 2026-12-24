@@ -143,6 +143,8 @@ public sealed class Settings
     /// <summary>Sites that may open popups by themselves ("Always allow" on the blocked-popup bar).</summary>
     public List<string> PopupAllowList { get; set; } = [];
     public bool RestoreSession { get; set; } = true;
+    /// <summary>Look for a new Halcyon once a day, download it, and install it on closing (installed copies only).</summary>
+    public bool AutoUpdate { get; set; } = true;
     public bool ShowBookmarksBar { get; set; } = true;
     public int SuspendTabsAfterMinutes { get; set; } = 5;
     public string? DownloadFolder { get; set; }

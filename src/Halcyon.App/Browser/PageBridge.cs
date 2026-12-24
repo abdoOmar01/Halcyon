@@ -270,6 +270,14 @@ internal static class PageBridge
                     engine = AppServices.WebEnv.BrowserVersionString,
                     dataFolder = AppPaths.Root,
                 };
+            case "update.get": return UpdateInfo();
+            case "update.check":
+                _ = AppServices.Updater.CheckAsync();
+                return UpdateInfo();
+            case "update.restart":
+                // After this call has been answered: it closes the page that made it.
+                _ = System.Windows.Application.Current.Dispatcher.BeginInvoke(() => (OwnerWindow(tab) as MainWindow)?.RestartToUpdate());
+                return true;
             case "openDataFolder":
                 Process.Start("explorer.exe", $"\"{AppPaths.Root}\"");
                 return true;
@@ -326,6 +334,16 @@ internal static class PageBridge
             sounds = AppServices.Settings.Current.SoundEffects,
         };
 
+    private static object UpdateInfo()
+    {
+        var u = AppServices.Updater;
+        return new
+        {
+            state = u.State.ToString(), version = u.Version, progress = u.Progress, error = u.Error,
+            lastCheck = u.LastCheck?.ToLocalTime().ToString("g"), releases = Updater.Repository + "/releases",
+        };
+    }
+
     private static object SettingsInfo()
     {
         var s = AppServices.Settings.Current;
@@ -348,6 +366,7 @@ internal static class PageBridge
             adBlockRules = ab.RuleCount,
             adBlockUpdated = ab.ListsUpdated?.ToString("g"),
             restoreSession = s.RestoreSession,
+            autoUpdate = s.AutoUpdate,
             showBookmarksBar = s.ShowBookmarksBar,
             suspendTabsAfterMinutes = s.SuspendTabsAfterMinutes,
             downloadFolder = s.DownloadDirectory,
@@ -383,6 +402,7 @@ internal static class PageBridge
                 case "aeroWebTouches": s.AeroWebTouches = v?.GetValue<bool>() ?? true; break;
                 case "colorScheme": s.ColorScheme = v?.GetValue<string>() == "system" ? "system" : "theme"; break;
                 case "restoreSession": s.RestoreSession = v?.GetValue<bool>() ?? true; break;
+                case "autoUpdate": s.AutoUpdate = v?.GetValue<bool>() ?? true; break;
                 case "showBookmarksBar": s.ShowBookmarksBar = v?.GetValue<bool>() ?? true; break;
                 case "smartScreen": s.SmartScreen = v?.GetValue<bool>() ?? true; break;
                 case "httpsOnly": s.HttpsOnly = v?.GetValue<bool>() ?? true; break;

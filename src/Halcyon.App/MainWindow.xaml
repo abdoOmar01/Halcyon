@@ -500,9 +500,17 @@
                             <Path Data="{StaticResource IconDownload}" Style="{StaticResource IconPath}"/>
                         </ToggleButton>
                         <Button x:Name="MenuButton" Style="{StaticResource GlassButton}" ToolTip="Menu" AutomationProperties.Name="Menu" Click="MenuButton_Click">
-                            <Path Data="{StaticResource IconMenu}" Style="{StaticResource IconPath}"/>
+                            <Grid>
+                                <Path Data="{StaticResource IconMenu}" Style="{StaticResource IconPath}"/>
+                                <Ellipse x:Name="UpdateDot" Width="9" Height="9" Margin="0,-3,-4,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                         Fill="{DynamicResource AccentBrush}" Stroke="White" StrokeThickness="1.2" Visibility="Collapsed"/>
+                            </Grid>
                             <Button.ContextMenu>
                                 <ContextMenu x:Name="MainMenu" Placement="Bottom">
+                                    <MenuItem x:Name="UpdateItem" Click="UpdateItem_Click" Visibility="Collapsed" FontWeight="SemiBold">
+                                        <MenuItem.Icon><Path Data="{StaticResource IconReload}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator x:Name="UpdateSeparator" Visibility="Collapsed"/>
                                     <MenuItem Header="New tab" InputGestureText="Ctrl+T" Command="{Binding NewTabCommand}">
                                         <MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
                                     </MenuItem>

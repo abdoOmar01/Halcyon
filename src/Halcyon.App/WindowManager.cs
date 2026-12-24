@@ -23,9 +23,9 @@ internal static class WindowManager
     public static IReadOnlyList<MainWindow> Windows => Open_;
 
     /// <summary>Restores the saved windows (or opens one), the startup URL going to the front-most.</summary>
-    public static void Start(string? startupUrl)
+    public static void Start(string? startupUrl, bool restoreAnyway = false)
     {
-        var saved = AppServices.Settings.Current.RestoreSession ? SessionStore.Load(AppPaths.SessionFile) : [];
+        var saved = restoreAnyway || AppServices.Settings.Current.RestoreSession ? SessionStore.Load(AppPaths.SessionFile) : [];
         if (saved.Count == 0) { Open(isPrivate: false, startupUrl); return; }
         for (var i = 0; i < saved.Count; i++)
             Open(isPrivate: false, i == saved.Count - 1 ? startupUrl : null, saved[i]);
@@ -126,9 +126,21 @@ internal static class WindowManager
         if (!_saveTimer.IsEnabled) _saveTimer.Start();
     }
 
+    /// <summary>Restarting: the session is saved with every window in it, and closing them one by one mustn't change that.</summary>
+    private static bool _sessionIsFinal;
+
+    /// <summary>Closes Halcyon so that all its normal windows, not just the last one, come back at the next start.</summary>
+    public static void CloseAllKeepingSession()
+    {
+        SaveNow();
+        _sessionIsFinal = true;
+        foreach (var w in Open_.ToList()) w.Close();
+    }
+
     public static void SaveNow()
     {
         _saveTimer?.Stop();
+        if (_sessionIsFinal) return;
         var windows = Open_.Where(w => !w.IsPrivate && !Closing.Contains(w))
             .Select(w => w.Snapshot()).OfType<SessionWindow>().ToList();
         // No normal window left (only private ones): keep what was saved when the last one closed.
@@ -147,7 +159,7 @@ internal static class WindowManager
         else
         {
             _saveTimer?.Stop();
-            SessionStore.Save(AppPaths.SessionFile, window.Snapshot() is { } last ? [last] : []);
+            if (!_sessionIsFinal) SessionStore.Save(AppPaths.SessionFile, window.Snapshot() is { } last ? [last] : []);
         }
     }
 

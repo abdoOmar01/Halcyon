@@ -73,7 +73,7 @@ internal sealed class AdBlocker
         if (stale.Count == 0) return;
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Halcyon/0.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Halcyon");
         var any = false;
         foreach (var (file, url) in stale)
         {
