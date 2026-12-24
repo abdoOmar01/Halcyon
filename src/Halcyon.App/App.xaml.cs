@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
 using Halcyon.App.Services;
+using Halcyon.Core;
 
 namespace Halcyon.App;
 
@@ -40,8 +41,11 @@ public partial class App : Application
         if (Environment.GetEnvironmentVariable("HALCYON_DATA_DIR") is { Length: > 0 } dataDir)
             Halcyon.Core.AppPaths.Root = System.IO.Path.GetFullPath(dataDir);
 
+        // Windows opening a link: nothing in it may pass for one of the options below.
+        var options = LinkArgument.IsLink(e.Args) ? [] : e.Args;
+
         // Started by a restore: wait for the old Halcyon to finish closing (it holds the files and the single-instance channel).
-        if (e.Args.FirstOrDefault(a => a.StartsWith(AfterRestoreArg, StringComparison.Ordinal)) is { } after
+        if (options.FirstOrDefault(a => a.StartsWith(AfterRestoreArg, StringComparison.Ordinal)) is { } after
             && int.TryParse(after[AfterRestoreArg.Length..], out var oldPid))
         {
             try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(20_000); }
@@ -56,13 +60,15 @@ public partial class App : Application
         }
 
         Halcyon.Core.AppPaths.MigrateFromSurf();
-        try { Halcyon.Core.Backup.ApplyPending(Halcyon.Core.AppPaths.Root); }
+        var restored = false;
+        try { restored = Halcyon.Core.Backup.ApplyPending(Halcyon.Core.AppPaths.Root); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
             MessageBox.Show($"Halcyon couldn't restore the backup: {ex.Message}\n\nIt will try again next time it starts.",
                 "Halcyon", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         AppServices.InitSync();
+        if (restored) AppServices.Settings.Update(s => s.WelcomePending = false); // someone who already uses Halcyon
         ThemeManager.Apply(AppServices.Settings.Current.Theme);
 
         try
@@ -81,8 +87,8 @@ public partial class App : Application
         }
 
         _isBrowser = true;
-        WindowManager.Start(StartupUrl(e.Args), restoreAnyway: e.Args.Contains(AfterUpdateArg));
-        _instance.Listen(args => WindowManager.HandleExternalLaunch(StartupUrl(args)));
+        WindowManager.Start(LinkArgument.From(e.Args), restoreAnyway: options.Contains(AfterUpdateArg), mayWelcome: !LinkArgument.IsLink(e.Args));
+        _instance.Listen(OnLaunchedAgain);
         SessionEnding += (_, _) => // Windows signing out or shutting down
         {
             WindowManager.SaveNow();
@@ -92,7 +98,12 @@ public partial class App : Application
         AppServices.Updater.Start();
     }
 
-    private static string? StartupUrl(string[] args) => args.FirstOrDefault(a => !a.StartsWith('-'));
+    private static void OnLaunchedAgain(string[] args)
+    {
+        var url = LinkArgument.From(args);
+        if (url is null && LinkArgument.IsLink(args)) return; // not something a link may open
+        WindowManager.HandleExternalLaunch(url);
+    }
 
     protected override void OnExit(ExitEventArgs e)
     {

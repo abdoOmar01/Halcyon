@@ -80,7 +80,7 @@ public static class InternalPages
     /// <summary>Where the pages used to be served (until 0.1.0). Stored addresses are moved over by <see cref="FromLegacy"/>.</summary>
     public const string LegacyOrigin = "https://halcyon.local/";
     public const string NewTabDisplay = "halcyon://newtab";
-    public static readonly string[] Names = ["newtab", "history", "bookmarks", "downloads", "settings", "reader", "passwords"];
+    public static readonly string[] Names = ["newtab", "history", "bookmarks", "downloads", "settings", "reader", "passwords", "welcome"];
 
     public static string Url(string name) => $"{Prefix}{name}/";
 

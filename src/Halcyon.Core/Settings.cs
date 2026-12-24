@@ -149,6 +149,9 @@ public sealed class Settings
     public int SuspendTabsAfterMinutes { get; set; } = 5;
     public string? DownloadFolder { get; set; }
 
+    /// <summary>A new profile that hasn't been shown halcyon://welcome yet. Never set on one that was already in use.</summary>
+    public bool WelcomePending { get; set; }
+
     /// <summary>Which of the one-time data changes have been made (<see cref="InternalUrlMigration.Version"/>).</summary>
     public int DataVersion { get; set; }
 

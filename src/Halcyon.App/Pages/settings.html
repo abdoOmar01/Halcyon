@@ -5,124 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings</title>
 <link rel="stylesheet" href="aero.css">
+<link rel="stylesheet" href="setup.css">
 <style>
-  section { padding: 18px 22px; margin-bottom: 16px; }
-  section h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; position: relative; }
-  .field { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); position: relative; }
-  .field:first-of-type { border-top: 0; }
-  .field label { flex: 1; }
-  .field small { display: block; color: var(--subtle); font-size: 12px; }
-  select, .field input[type=text], .field input[type=number] {
-    font: inherit; color: var(--text); background-color: var(--glass-strong); border: 1px solid var(--line);
-    border-radius: 999px; padding: 6px 16px; min-width: 200px; outline: none;
-  }
-  /* Own chevron, inset as far from the edge as the text is: the native arrow hugs the rounded border. */
-  :root, [data-theme="sky"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c7fe0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-  [data-theme="aqua"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e9f7e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-  [data-theme="amethyst"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b32c4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-  [data-theme="night"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234fb4ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-  select {
-    appearance: none; cursor: pointer; padding-right: 42px;
-    background-image: var(--chevron); background-repeat: no-repeat;
-    background-position: right 16px center; background-size: 12px 12px;
-  }
-  .field input[type=number] { min-width: 90px; width: 90px; }
-  select:focus, .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
-  [data-theme="night"] select, [data-theme="night"] .field input { background-color: rgba(6,20,43,.7); }
-
-  /* Little glossy orb in front of each choice */
-  .eorb {
-    width: 20px; height: 20px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; position: relative;
-    margin-right: 10px; vertical-align: -5px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 1px rgba(0,30,80,.5);
-    background: radial-gradient(circle at 50% 85%, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); border: 1px solid var(--orb-c);
-  }
-  .eorb::after { content: ""; position: absolute; left: 3px; right: 3px; top: 1px; height: 45%; border-radius: 50%;
-                 background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.15)); }
-  .eorb svg { width: 13px; height: 13px; position: relative; z-index: 1; }
-
-  /* Customizable select (Chromium 135+): a real <select>, so keyboard, type-ahead and screen readers keep working,
-     but the drop-down list is ours: a glass panel with glossy rows instead of the plain system list. */
-  @supports (appearance: base-select) {
-    select, ::picker(select) { appearance: base-select; }
-    select { background-image: none; padding-right: 16px; display: inline-flex; align-items: center; gap: 0; }
-    select::picker-icon {
-      content: ""; width: 12px; height: 12px; margin-left: 14px;
-      background: var(--chevron) center / 12px 12px no-repeat; transition: rotate .2s ease;
-    }
-    select:open::picker-icon { rotate: 180deg; }
-    select:open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
-    /* The closed control shows a copy of the chosen option (orb + name) via <selectedcontent> */
-    select > button { all: unset; display: flex; align-items: center; flex: 1; min-width: 0; cursor: pointer; }
-    selectedcontent { display: flex; align-items: center; white-space: nowrap; }
-
-    ::picker(select) {
-      border: 1px solid var(--glass-edge); border-radius: 14px; padding: 6px; margin-block: 6px;
-      min-width: anchor-size(width); color: var(--text);
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 34%),
-        var(--glass-strong);
-      backdrop-filter: blur(16px) saturate(1.3);
-      box-shadow: var(--shadow), 0 0 0 1px var(--line);
-      opacity: 1; translate: 0 0;
-      transition: opacity .16s ease, translate .16s ease, display .16s allow-discrete, overlay .16s allow-discrete;
-    }
-    [data-theme="night"] ::picker(select) {
-      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 34%), rgba(16,40,74,.92);
-    }
-    @starting-style { ::picker(select):popover-open { opacity: 0; translate: 0 -6px; } }
-
-    option {
-      display: flex; align-items: center; padding: 7px 14px 7px 8px; border-radius: 10px; cursor: pointer;
-      color: var(--text); background: transparent; transition: background-color .12s;
-    }
-    option::checkmark { display: none; }
-    option:hover, option:focus-visible { background: color-mix(in srgb, var(--glow) 30%, transparent); outline: none; }
-    option:checked {
-      color: #fff; text-shadow: 0 1px 1px rgba(0,30,80,.45);
-      background:
-        linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.12) 48%, rgba(255,255,255,0) 50%),
-        linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c));
-      box-shadow: 0 0 10px var(--glow);
-    }
-    option:checked .eorb { border-color: rgba(255,255,255,.7); }
-  }
-
-
-  .themes { display: flex; gap: 14px; flex-wrap: wrap; }
-  .theme-card {
-    width: 150px; border-radius: 14px; border: 2px solid transparent; padding: 0; overflow: hidden; cursor: pointer;
-    background: none; font: inherit; color: var(--text); text-align: left; box-shadow: 0 2px 8px rgba(0,40,90,.2);
-  }
-  .theme-card .swatch { height: 70px; position: relative; }
-  .theme-card .swatch::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 45%; background: linear-gradient(rgba(255,255,255,.6), rgba(255,255,255,0)); }
-  .theme-card b { display: block; padding: 7px 10px; background: var(--glass-strong); font-weight: 500; }
-  .theme-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--glow), 0 0 16px var(--glow); }
-  .sw-sky { background: radial-gradient(ellipse 120% 50% at 50% 120%, #8fdc5c 0 40%, transparent 41%), linear-gradient(#bfe6ff, #7cc0f0); }
-  .sw-aqua { background: radial-gradient(ellipse 120% 50% at 50% 120%, #a9e06f 0 40%, transparent 41%), linear-gradient(#c8f7e8, #3fbf9c); }
-  .sw-amethyst { background: radial-gradient(ellipse 120% 50% at 50% 120%, #a77fe0 0 40%, transparent 41%), linear-gradient(#cdb4f5, #7e52cc); }
-  .sw-night { background: radial-gradient(ellipse 120% 50% at 50% 120%, #1d6b4a 0 40%, transparent 41%), linear-gradient(#06142b, #10345f); }
-
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 12.5px; }
   .chip button { padding: 2px 6px; }
-  .checks { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 8px; }
-  .checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
-  .checks small { color: var(--subtle); font-size: 12px; display: inline; white-space: nowrap; }
-  [hidden] { display: none !important; } /* the layout rules above would otherwise show hidden rows */
-  .checks input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
   .promise { color: var(--text); font-size: 13.5px; margin-bottom: 14px; }
   .promise ul { margin: 6px 0 10px; padding-left: 20px; }
   .promise li { margin: 3px 0; }
   .promise p { margin: 8px 0 4px; }
   .promise .lead { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
   .about { color: var(--subtle); font-size: 12.5px; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-  .importer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 8px; }
-  .importer select { min-width: 240px; }
-  .status { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; font-weight: 600; position: relative; overflow-wrap: anywhere; }
-  .status.ok { color: var(--accent); }
-  .status.error { color: #c4452b; }
-  [data-theme="night"] .status.error { color: #ff8a70; }
   .about code { font-size: 12px; }
 </style>
 </head>
@@ -168,6 +61,7 @@
 
   <section class="glass">
     <h2>Searching &amp; starting up</h2>
+    <div class="field" id="defaultBrowser"></div>
     <div class="field">
       <label for="engine">Search engine<small>Used by the address bar and the new tab page.</small></label>
       <select id="engine" data-key="searchEngine"><button><selectedcontent></selectedcontent></button></select>
@@ -278,16 +172,8 @@
   <section class="glass" id="data">
     <h2>Your data</h2>
     <div class="field" style="display:block">
-      <label for="browser">Bring over from another browser<small>Bookmarks go into a folder on your bookmarks bar; history is added to yours. The other browser's files are only read. For passwords, export them from that browser as a CSV file and import it on the <a href="halcyon://passwords/">Passwords</a> page.</small></label>
-      <div class="importer" id="importer">
-        <select id="browser" aria-label="Browser"><button><selectedcontent></selectedcontent></button></select>
-        <span class="checks" style="margin:0">
-          <label><input type="checkbox" id="impBookmarks" checked> Bookmarks</label>
-          <label><input type="checkbox" id="impHistory" checked> History <small>(the last 20,000 pages)</small></label>
-        </span>
-        <button class="btn primary" id="importBrowser">Import</button>
-      </div>
-      <p id="noBrowsers" hidden style="margin:6px 0 0;font-size:12.5px;color:var(--subtle)">No other browsers found on this PC.</p>
+      <label>Bring over from another browser<small>Bookmarks go into a folder on your bookmarks bar; history is added to yours. The other browser's files are only read. For passwords, export them from that browser as a CSV file and import it on the <a href="halcyon://passwords/">Passwords</a> page.</small></label>
+      <div id="importer"></div>
     </div>
     <div class="field">
       <label>Import a bookmarks file<small>The bookmarks.html file any browser can export.</small></label>
@@ -331,7 +217,7 @@
 
   <section class="glass about">
     <h2 style="color:var(--text)">About Halcyon</h2>
-    <div class="promise">
+    <div class="promise" id="network">
       <p class="lead">Halcyon's promise</p>
       <ul>
         <li><b>No AI.</b> Halcyon has none, and it switches off the AI features built into its web engine.</li>
@@ -351,6 +237,7 @@
   </section>
 </main>
 <script src="halcyon.js"></script>
+<script src="setup.js"></script>
 <script>
   document.getElementById('icon').innerHTML = halcyon.icons.gear;
   const $ = (id) => document.getElementById(id);
@@ -358,16 +245,8 @@
 
   function render(next) {
     s = next;
-    $('themes').innerHTML = s.themes.map((t) => `
-      <button class="theme-card" data-theme-name="${t}" aria-pressed="${t === s.theme}">
-        <div class="swatch sw-${t.toLowerCase()}"></div><b>${t}</b>
-      </button>`).join('');
-    // Replace only the options: the <button><selectedcontent> inside the select must stay.
-    const engine = $('engine');
-    engine.querySelectorAll('option').forEach((o) => o.remove());
-    engine.insertAdjacentHTML('beforeend', s.searchEngines.map((e) =>
-      `<option value="${halcyon.esc(e)}"><span class="eorb">${halcyon.esc(e[0])}</span>${halcyon.esc(e)}</option>`).join(''));
-    engine.value = s.searchEngine; // also refreshes <selectedcontent>
+    setup.drawThemes($('themes'), s);
+    setup.drawSearch($('engine'), $('suggest'), $('suggestInfo'), s);
     $('home').value = s.homePage;
     $('bar').checked = s.showBookmarksBar;
     $('touches').checked = s.aeroWebTouches;
@@ -376,10 +255,6 @@
     $('layout').value = s.tabLayout;
     $('restore').checked = s.restoreSession;
     $('autoUpdate').checked = s.autoUpdate;
-    $('suggest').checked = s.searchSuggestions;
-    $('suggestInfo').textContent = s.suggestionsAvailable
-      ? 'While you type in the address bar or on the new tab page. What you type is sent to your search engine.'
-      : `${s.searchEngine} doesn't offer suggestions; your history and bookmarks are still suggested.`;
     $('adblock').checked = s.adBlock;
     $('suspend').value = s.suspendTabsAfterMinutes;
     $('dlFolder').textContent = s.downloadFolder;
@@ -406,17 +281,7 @@
       : '<small style="color:var(--subtle)">None</small>';
   }
 
-  const set = async (key, value) => render(await halcyon.call('settings.set', { key, value }));
-
-  document.addEventListener('change', (e) => {
-    const el = e.target;
-    if (!el.dataset.key) return;
-    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
-    set(el.dataset.key, v);
-  });
   document.addEventListener('click', async (e) => {
-    const card = e.target.closest('[data-theme-name]');
-    if (card) return set('theme', card.dataset.themeName);
     const allow = e.target.closest('[data-allow]');
     if (allow) return render(await halcyon.call('adblock.allow', { host: allow.dataset.allow, allowed: false }));
     const unexcept = e.target.closest('[data-unexcept]');
@@ -441,7 +306,8 @@
   });
   $('pickFolder').addEventListener('click', async () => render(await halcyon.call('settings.pickFolder')));
 
-  halcyon.call('settings.get').then(render);
+  setup.bind(render);
+  setup.defaultBrowser($('defaultBrowser'));
 
   async function loadPerms() {
     const list = await halcyon.call('permissions.list');
@@ -458,42 +324,8 @@
   });
   loadPerms();
   // ---- Your data ----------------------------------------------------------------------------------
-  const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-  function say(text, ok = true) { $('dataStatus').textContent = text; $('dataStatus').className = 'status ' + (ok ? 'ok' : 'error'); }
-  let browsers = [];
-
-  async function loadBrowsers() {
-    browsers = await halcyon.call('data.browsers');
-    $('importer').hidden = browsers.length === 0;
-    $('noBrowsers').hidden = browsers.length > 0;
-    $('browser').innerHTML = '<button><selectedcontent></selectedcontent></button>' +
-      browsers.map((b) => `<option value="${b.index}">${halcyon.esc(b.name)}</option>`).join('');
-    syncImportChecks();
-  }
-  function syncImportChecks() {
-    const b = browsers.find((x) => String(x.index) === $('browser').value);
-    if (!b) return;
-    $('impBookmarks').disabled = !b.bookmarks; if (!b.bookmarks) $('impBookmarks').checked = false;
-    $('impHistory').disabled = !b.history; if (!b.history) $('impHistory').checked = false;
-  }
-  $('browser').addEventListener('change', syncImportChecks);
-
-  $('importBrowser').addEventListener('click', async (e) => {
-    const b = browsers.find((x) => String(x.index) === $('browser').value);
-    const bookmarks = $('impBookmarks').checked, history = $('impHistory').checked;
-    if (!b || (!bookmarks && !history)) return say('Choose bookmarks, history or both.', false);
-    e.target.disabled = true;
-    say(`Bringing over from ${b.name}…`);
-    try {
-      const r = await halcyon.call('data.importBrowser', { index: b.index, bookmarks, history });
-      if (r.error) return say(r.error, false);
-      const parts = [];
-      if (bookmarks) parts.push(r.bookmarks ? `${plural(r.bookmarks, 'bookmark', 'bookmarks')} (in “Imported from ${b.name.replace(/ \(.*\)$/, '')}” on your bookmarks bar)` : 'no bookmarks');
-      if (history) parts.push(r.history ? plural(r.history, 'page', 'pages') + ' of history' : 'no new history');
-      say(`Brought over ${parts.join(' and ')}.`);
-    } catch (err) { say(err.message, false); }
-    finally { e.target.disabled = false; }
-  });
+  const { plural } = setup, say = setup.status($('dataStatus'));
+  setup.importer($('importer'), say);
 
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-data]');
@@ -518,7 +350,6 @@
     } catch (err) { say(err.message, false); }
     finally { btn.disabled = false; }
   });
-  loadBrowsers();
 
   let updateTimer = 0;
   const refreshUpdate = async (call = 'update.get') => showUpdate(await halcyon.call(call));

@@ -278,6 +278,8 @@ internal static class PageBridge
                 // After this call has been answered: it closes the page that made it.
                 _ = System.Windows.Application.Current.Dispatcher.BeginInvoke(() => (OwnerWindow(tab) as MainWindow)?.RestartToUpdate());
                 return true;
+            case "defaultBrowser.get": return DefaultBrowserInfo();
+            case "defaultBrowser.choose": DefaultBrowser.OpenWindowsSettings(); return DefaultBrowserInfo();
             case "openDataFolder":
                 Process.Start("explorer.exe", $"\"{AppPaths.Root}\"");
                 return true;
@@ -343,6 +345,11 @@ internal static class PageBridge
             lastCheck = u.LastCheck?.ToLocalTime().ToString("g"), releases = Updater.Repository + "/releases",
         };
     }
+
+    private static object DefaultBrowserInfo() => new
+    {
+        installed = DefaultBrowser.CanRegister, isDefault = DefaultBrowser.IsDefault, releases = Updater.Repository + "/releases/latest",
+    };
 
     private static object SettingsInfo()
     {

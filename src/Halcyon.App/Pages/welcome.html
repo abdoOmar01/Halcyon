@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to Halcyon</title>
+<link rel="stylesheet" href="aero.css">
+<link rel="stylesheet" href="setup.css">
+<style>
+  /* Empty space lets the pointer through to the bubbles. */
+  .page { max-width: 760px; pointer-events: none; }
+  .page > * { pointer-events: auto; }
+  .page-head .orb { width: 56px; height: 56px; }
+  .page-head .orb svg { width: 108.7%; height: 108.7%; } /* as in the app icon */
+  .page-head p { margin: 2px 0 0; color: var(--subtle); }
+  section p { margin: 0; position: relative; }
+  .themes { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .theme-card { width: auto; }
+  .network { font-size: 13.5px; }
+  .network + p { margin-top: 8px; color: var(--subtle); font-size: 12.5px; }
+  .done { display: flex; justify-content: center; padding-top: 6px; }
+  .done .btn { font-size: 15px; padding: 10px 34px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div class="orb" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round"><path d="M 4,11 C 5.3,9.46 6.55,8 8,8 C 9.45,8 10.7,9.46 12,11 C 13.3,12.54 14.55,14 16,14 C 17.45,14 18.7,12.54 20,11"/></svg>
+    </div>
+    <div><h1>Welcome to Halcyon</h1><p>A few things to set up, all of them optional. You can change them later in Settings.</p></div>
+    <div class="spacer"></div>
+    <button class="btn" data-done>Skip</button>
+  </div>
+
+  <section class="glass">
+    <h2>Pick a look</h2>
+    <div class="themes" id="themes"></div>
+  </section>
+
+  <section class="glass" id="bring" hidden>
+    <h2>Bring your things</h2>
+    <p>Your bookmarks and history from another browser. Its files are only read, never changed.</p>
+    <div id="importer"></div>
+    <p class="status" id="importStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="glass">
+    <h2>Searching</h2>
+    <div class="field">
+      <label for="engine">Search engine<small>Used by the address bar and the new tab page.</small></label>
+      <select id="engine" data-key="searchEngine"><button><selectedcontent></selectedcontent></button></select>
+    </div>
+    <div class="field">
+      <label for="suggest">Show search suggestions<small id="suggestInfo"></small></label>
+      <div class="switch"><input type="checkbox" id="suggest" data-key="searchSuggestions"><span></span></div>
+    </div>
+  </section>
+
+  <section class="glass" id="links" hidden>
+    <h2>Links from other apps</h2>
+    <div class="field" id="defaultBrowser"></div>
+  </section>
+
+  <section class="glass">
+    <h2>What goes over the network</h2>
+    <p class="network">Halcyon has no account and no telemetry. Apart from the sites you visit, it contacts your search engine
+      for suggestions, Microsoft to check for dangerous sites and downloads, easylist.to for its ad-blocking lists,
+      and GitHub for new versions if you installed it. Its web engine is Microsoft's, and updates itself through Windows.</p>
+    <p>Everything it sends, and how to turn it off, is in <a href="halcyon://settings/#network">Settings</a>.</p>
+  </section>
+
+  <div class="done"><button class="btn primary" data-done>Start browsing</button></div>
+</main>
+<script src="halcyon.js"></script>
+<script src="setup.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  halcyon.bubbles(14, { interactive: true });
+
+  setup.bind((s) => {
+    setup.drawThemes($('themes'), s);
+    setup.drawSearch($('engine'), $('suggest'), $('suggestInfo'), s);
+  });
+  setup.importer($('importer'), setup.status($('importStatus')), (count) => { $('bring').hidden = !count; });
+  setup.defaultBrowser($('defaultBrowser'), (d) => { $('links').hidden = !d.installed; });
+
+  for (const b of document.querySelectorAll('[data-done]'))
+    b.addEventListener('click', () => location.replace('halcyon://newtab/')); // replaced, so Back doesn't lead here again
+</script>
+</body>
+</html>

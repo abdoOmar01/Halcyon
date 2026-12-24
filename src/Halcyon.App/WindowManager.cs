@@ -23,8 +23,14 @@ internal static class WindowManager
     public static IReadOnlyList<MainWindow> Windows => Open_;
 
     /// <summary>Restores the saved windows (or opens one), the startup URL going to the front-most.</summary>
-    public static void Start(string? startupUrl, bool restoreAnyway = false)
+    public static void Start(string? startupUrl, bool restoreAnyway = false, bool mayWelcome = false)
     {
+        // Once, on a new profile. Started by a link instead, it waits for the next time.
+        if (mayWelcome && startupUrl is null && AppServices.Settings.Current.WelcomePending)
+        {
+            AppServices.Settings.Update(s => s.WelcomePending = false);
+            startupUrl = InternalPages.Url("welcome");
+        }
         var saved = restoreAnyway || AppServices.Settings.Current.RestoreSession ? SessionStore.Load(AppPaths.SessionFile) : [];
         if (saved.Count == 0) { Open(isPrivate: false, startupUrl); return; }
         for (var i = 0; i < saved.Count; i++)

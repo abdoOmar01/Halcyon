@@ -21,6 +21,8 @@ internal static class AppServices
     public static void InitSync()
     {
         Directory.CreateDirectory(AppPaths.Root);
+        // Asked before anything is written: later, a new profile looks like any other.
+        var isNew = !File.Exists(AppPaths.SettingsFile) && !File.Exists(AppPaths.Database) && !File.Exists(AppPaths.SessionFile);
         Settings = new SettingsStore();
         Db = new HalcyonDatabase(AppPaths.Database);
         if (Settings.Current.DataVersion < InternalUrlMigration.Version)
@@ -30,6 +32,7 @@ internal static class AppServices
             {
                 s.HomePage = InternalPages.FromLegacy(s.HomePage);
                 s.DataVersion = InternalUrlMigration.Version;
+                s.WelcomePending = isNew;
             });
         }
         AdBlock = new AdBlocker(Settings);
