@@ -70,7 +70,7 @@ internal sealed partial class BrowserTab : ObservableObject
     public partial LoginOffer? PendingLogin { get; set; }
     public bool HasPendingLogin => PendingLogin is not null;
     public bool ShowKeyButton => HasLoginForm || PendingLogin is not null;
-    /// <summary>This document was already filled by itself once.</summary>
+    /// <summary>Filling this document by itself has been set up already (it waits for a click into a login field).</summary>
     public bool AutoFillDone { get; set; }
     /// <summary>The username typed on a username-only step, for the password step that follows.</summary>
     public (string Origin, string User)? LastUsername { get; set; }
@@ -203,6 +203,9 @@ internal sealed partial class BrowserTab : ObservableObject
     {
         url = InternalPages.FromLegacy(url); // an old https://halcyon.local address, e.g. from an imported bookmarks file
         if (Core is null) { _pendingUrl = url; Url = url; DisplayUrl = Omnibox.Display(url); return; }
+        // A bookmarklet (javascript: address) runs in the page that's open, and coming from here the page's own script policy
+        // doesn't stop it. Fine on a website, never on Halcyon's own pages, which can ask the app for things.
+        if (InternalPages.IsInternal(Core.Source) && InternalPages.IsScript(url)) return;
         _hostNavigationUrl = url;
         try { Core.Navigate(url); }
         catch (ArgumentException) { Core.Navigate(Omnibox.Resolve(url, AppServices.Settings.Current.SearchTemplate)!); }
@@ -338,10 +341,18 @@ internal sealed partial class BrowserTab : ObservableObject
             _ => "application/octet-stream",
         };
         var bytes = File.ReadAllBytes(file);
-        if (type.StartsWith("text/html")) bytes = WithTheme(bytes);
+        // Only the scripts in Halcyon's own files run (each marked with a word that's new every time): never a javascript:
+        // address, such as a bookmark from a crafted backup, or anything that found its way into the page's text.
+        var policy = "frame-ancestors 'none'";
+        if (type.StartsWith("text/html"))
+        {
+            var nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(WithTheme(bytes)).Replace("<script", $"<script nonce=\"{nonce}\""));
+            policy += $"; script-src 'nonce-{nonce}'; object-src 'none'; base-uri 'none'";
+        }
         return AppServices.WebEnv.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
             $"Content-Type: {type}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
-            + "Content-Security-Policy: frame-ancestors 'none'");
+            + $"Content-Security-Policy: {policy}");
     }
 
     /// <summary>

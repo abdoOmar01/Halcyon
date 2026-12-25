@@ -21,7 +21,8 @@ internal sealed record LoginOffer(string Origin, string Username, string Passwor
 /// <summary>
 /// The password vault while Halcyon runs: unlocking (master password), noticing logins on pages, offering to save them,
 /// and filling them back in. Pages can only ever hand logins in, for their own origin; nothing secret is ever sent to a page
-/// by message. Filling writes into the page's fields, and only after checking the page is the login's site.
+/// by message. Filling writes into the page's fields from a world the page can't touch, after checking there that the page is the
+/// login's site, and by itself only once the user clicks or tabs into a login field.
 /// </summary>
 internal static class VaultService
 {
@@ -53,6 +54,9 @@ internal static class VaultService
         }
     }
 
+    /// <summary>The open vault without counting as use. For anything a website or a timer can cause, so those can't hold off auto-lock.</summary>
+    public static Vault? Peek => _vault;
+
     public static void NotifyChanged() => StateChanged?.Invoke();
 
     // ---- Locking ----------------------------------------------------------------------------
@@ -62,17 +66,21 @@ internal static class VaultService
     {
         if (_vault is not null) return true;
         var path = FilePath;
-        var vault = await Task.Run(() => Vault.Unlock(path, password));
+        Vault? vault;
+        try { vault = await Task.Run(() => Vault.Unlock(path, password)); }
+        catch (Exception e) when (IsFileProblem(e)) { throw new InvalidOperationException(Explain(e), e); }
         if (vault is null) return false;
+        if (_vault is not null) { vault.Lock(); return true; } // unlocked meanwhile, in another window
         Opened(vault);
         return true;
     }
 
     /// <summary>Is this the master password? (Asked again before exporting.)</summary>
-    public static Task<bool> CheckPasswordAsync(string password)
+    public static async Task<bool> CheckPasswordAsync(string password)
     {
         var path = FilePath;
-        return Task.Run(() => Vault.Unlock(path, password) is { } v && Forget(v));
+        try { return await Task.Run(() => Vault.Unlock(path, password) is { } v && Forget(v)); }
+        catch (Exception e) when (IsFileProblem(e)) { throw new InvalidOperationException(Explain(e), e); }
         static bool Forget(Vault v) { v.Lock(); return true; }
     }
 
@@ -92,6 +100,28 @@ internal static class VaultService
         if (_vault is not { } v) throw new InvalidOperationException("The vault is locked.");
         await Task.Run(() => v.ChangePassword(newPassword));
         Touch();
+    }
+
+    /// <summary>The vault file couldn't be read or written (as opposed to a wrong password).</summary>
+    private static bool IsFileProblem(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException;
+
+    private static string Explain(Exception e) => e is InvalidDataException or JsonException
+        ? "The password file (vault.hcv) is damaged. The copy from before its last change is next to it in Halcyon's data folder, as vault.hcv.bak: keep a copy of that one."
+        : $"The password file couldn't be used: {e.Message}";
+
+    /// <summary>Remembers that a login was just used. Only for sorting, so a file that can't be written right now doesn't matter.</summary>
+    private static void MarkUsed(string id)
+    {
+        try { _vault?.MarkUsed(id); }
+        catch (Exception e) when (IsFileProblem(e)) { }
+    }
+
+    /// <summary>Windows locked, the user switched or signed out, or the PC is going to sleep.</summary>
+    private static void LockWithWindows()
+    {
+        if (Application.Current?.Dispatcher is not { } ui) return;
+        if (!ui.CheckAccess()) { ui.BeginInvoke(LockWithWindows); return; }
+        if (AppServices.Settings.Current.VaultLockWithWindows) Lock();
     }
 
     public static void Lock()
@@ -115,6 +145,12 @@ internal static class VaultService
                 if (minutes > 0 && _vault is not null && DateTime.UtcNow - _lastUse > TimeSpan.FromMinutes(minutes)) Lock();
             };
             _lockTimer.Start();
+            Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
+            {
+                if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionLogoff
+                    or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect or Microsoft.Win32.SessionSwitchReason.RemoteDisconnect) LockWithWindows();
+            };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockWithWindows(); };
         }
         StateChanged?.Invoke();
     }
@@ -141,7 +177,11 @@ internal static class VaultService
             Icon = "IconKey",
             OkText = "Unlock",
             PasswordOnly = "Master password",
-            Validate = res => (opened = Vault.Unlock(path, res.Password)) is null ? "That isn't the master password." : null,
+            Validate = res =>
+            {
+                try { return (opened = Vault.Unlock(path, res.Password)) is null ? "That isn't the master password." : null; }
+                catch (Exception e) when (IsFileProblem(e)) { return Explain(e); }
+            },
         });
         if (!r.Ok || opened is null) return false;
         Opened(opened);
@@ -163,7 +203,8 @@ internal static class VaultService
             Validate = res => res.Password.Length < 8 ? "Use at least 8 characters." : null,
         });
         if (!r.Ok) return false;
-        Opened(Vault.Create(FilePath, r.Password));
+        try { Opened(Vault.Create(FilePath, r.Password)); }
+        catch (Exception e) when (IsFileProblem(e)) { ShowProblem(owner, e); return false; }
         if (!AppServices.Settings.Current.EdgePasswordsImported)
         {
             var (added, updated, unreadable, _) = ImportFromEngine();
@@ -179,6 +220,9 @@ internal static class VaultService
         }
         return true;
     }
+
+    private static void ShowProblem(Window? owner, Exception e) =>
+        AeroDialog.Show(owner, new AeroDialogOptions { Heading = "That wasn't saved", Icon = "IconKey", Message = Explain(e), CancelText = null });
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
 
@@ -322,11 +366,11 @@ internal static class VaultService
         if (username.Length == 0 && tab.LastUsername is { } last && last.Origin == origin) username = last.User;
 
         var isUpdate = false;
-        if (Current is { } v)
+        if (Peek is { } v)
         {
             if (v.IsNeverSave(origin)) return;
             var saved = v.Get(origin, username);
-            if (saved is not null && saved.Password == password) { v.MarkUsed(saved.Id); return; }
+            if (saved is not null && saved.Password == password) { MarkUsed(saved.Id); return; }
             isUpdate = saved is not null;
         }
         if (tab.PendingLogin is { } p && p.Origin == origin && p.Username == username && p.Password == password) return;
@@ -339,7 +383,8 @@ internal static class VaultService
     public static bool SaveOffer(BrowserTab tab, string username, Window? owner)
     {
         if (tab.PendingLogin is not { } offer || !EnsureUnlocked(owner) || _vault is not { } v) return false;
-        v.Upsert(offer.Origin, username, offer.Password);
+        try { v.Upsert(offer.Origin, username, offer.Password); }
+        catch (Exception e) when (IsFileProblem(e)) { ShowProblem(owner, e); return false; } // the offer stays
         tab.PendingLogin = null;
         StateChanged?.Invoke();
         return true;
@@ -349,79 +394,187 @@ internal static class VaultService
     {
         if (tab.PendingLogin is not { } offer) return;
         if (!Exists) SessionNever.Add(offer.Origin);
-        else if (EnsureUnlocked(owner)) _vault!.SetNeverSave(offer.Origin, true);
+        else if (EnsureUnlocked(owner))
+        {
+            try { _vault!.SetNeverSave(offer.Origin, true); }
+            catch (Exception e) when (IsFileProblem(e)) { ShowProblem(owner, e); return; }
+        }
         else return;
         tab.PendingLogin = null;
     }
 
+    // ---- Filling --------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The world Halcyon's fill scripts run in: they see the page's fields, but have their own copies of every built-in
+    /// function, so nothing the page replaced can change what they do or see what they were given.
+    /// </summary>
+    private const string FillWorld = "HalcyonFill";
+
+    /// <summary>
+    /// Starts every fill script. It ends the script unless this really is a page of <c>origin</c>: the tab may have moved on
+    /// since the host looked. location.origin can't be replaced by a page, and === calls nothing, so this holds in any world.
+    /// window.origin differs from it on pages the browser treats as untrusted (Content-Security-Policy: sandbox).
+    /// </summary>
+    private const string OnlyOnOrigin = "if (location.origin !== origin || window.origin !== origin) return 0;";
+
+    /// <summary>
+    /// Finds the login fields: { u, pw }. Strict is for filling by itself: only fields a person can see, and only in forms that
+    /// send to this same site. (Form members are read through the prototype: a field named "elements" would hide them.)
+    /// </summary>
+    private const string PickScript = """
+        const vis = (el) => el.getClientRects().length > 0;
+        const seen = (el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width < 8 || r.height < 8 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
+          if (getComputedStyle(el).visibility !== 'visible') return false;
+          let opacity = 1;
+          for (let e = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+          return opacity >= 0.1;
+        };
+        const bare = (host) => host.replace(/^www\./, '');
+        const attr = (el, name) => Element.prototype.getAttribute.call(el, name);
+        const elementsOf = (form) => [...Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get.call(form)];
+        const goesElsewhere = (form) => [attr(form, 'action'), ...elementsOf(form).map((e) => attr(e, 'formaction'))].some((a) => {
+          if (!a) return false;
+          let to;
+          try { to = new URL(a, document.baseURI); } catch { return false; }
+          if (!/^https?:$/.test(to.protocol)) return false;
+          return bare(to.host) !== bare(location.host) || location.protocol === 'https:' && to.protocol === 'http:';
+        });
+        const textish = (i) => /^(text|email|tel|)$/i.test(attr(i, 'type') || '');
+        const usable = (strict) => [...document.querySelectorAll('input')].filter((i) => vis(i) && !i.disabled && !i.readOnly
+          && (!strict || seen(i) && !(i.form && goesElsewhere(i.form))));
+        const pick = (strict) => {
+          const inputs = usable(strict);
+          const pws = inputs.filter((i) => i.type === 'password');
+          // A login goes into the current-password field, never into a new-password one (unless you chose to fill it there).
+          const pw = pws.find((p) => p.autocomplete !== 'new-password') || (strict ? null : pws[0]) || null;
+          let u = null;
+          if (pw) {
+            const scope = pw.form ? elementsOf(pw.form).filter((e) => inputs.includes(e)) : inputs;
+            const before = scope.filter((i) => textish(i) && (i.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING));
+            u = before[before.length - 1] || null;
+          } else {
+            u = inputs.find((i) => textish(i) && /user|mail|login|account|identifier/i.test(`${i.autocomplete} ${i.type} ${i.name} ${i.id}`)) || null;
+          }
+          return { u, pw };
+        };
+        """;
+
+    /// <summary>
+    /// Fills a login by itself, once the user clicks or tabs into a login field of the page. Until then the page gets nothing,
+    /// so a script that got into a page can't collect the password just because the page was opened.
+    /// </summary>
     private static async Task TryAutoFillAsync(BrowserTab tab)
     {
         if (tab.AutoFillDone || tab.IsPrivate || !AppServices.Settings.Current.VaultAutoFill || tab.Core is not { } core) return;
-        if (Current?.Find(core.Source) is not [var only]) return;
-        tab.AutoFillDone = true;
-        await FillAsync(tab, only, onlyEmpty: true);
+        if (Vault.OriginOf(core.Source) is not { } origin) return;
+        tab.AutoFillDone = true; // one of these per page, however many forms it reports
+
+        // isTrusted: a real click or key, not one the page made up. It ends with the page (then the answer isn't 1).
+        var wait = $$"""
+            ((origin) => {
+              {{OnlyOnOrigin}}
+              {{PickScript}}
+              return new Promise((done) => {
+                const check = (e) => {
+                  if (!e.isTrusted || e.type === 'keyup' && e.key !== 'Tab') return;
+                  const { u, pw } = pick(true);
+                  if (e.target !== u && e.target !== pw) return;
+                  removeEventListener('click', check, true);
+                  removeEventListener('keyup', check, true);
+                  done(1);
+                };
+                addEventListener('click', check, true);
+                addEventListener('keyup', check, true);
+              });
+            })({{J(origin)}})
+            """;
+        var userDone = false;
+        while (await RunIsolatedAsync(core, wait) == 1)
+        {
+            if (!tab.IsSelected || !AppServices.Settings.Current.VaultAutoFill) continue;
+            // Looked up only now: the vault may have been locked or unlocked, or the login changed, since the page loaded.
+            if (Peek?.Find(origin) is not [var only]) continue;
+            var filled = await RunFillAsync(core, origin, userDone ? "" : only.Username, only.Password, bySelf: true, generated: false, savedUser: only.Username);
+            if (filled > 0) { Touch(); MarkUsed(only.Id); }
+            if ((filled & FilledPassword) != 0) return;
+            if ((filled & FilledUser) != 0) userDone = true; // the password step may still follow on this same page
+        }
     }
 
-    /// <summary>Fills a login into the page, if the page is that login's site. <paramref name="onlyEmpty"/>: never overwrite what's typed.</summary>
-    public static async Task<bool> FillAsync(BrowserTab tab, Login login, bool onlyEmpty = false)
+    private const int FilledUser = 1, FilledPassword = 2;
+
+    /// <summary>Fills a login the user picked into the page, if the page is that login's site.</summary>
+    public static async Task<bool> FillAsync(BrowserTab tab, Login login)
     {
         if (tab.Core is not { } core || Vault.OriginOf(core.Source) is not { } origin || !Vault.Matches(login.Origin, origin)) return false;
-        var filled = await RunFillAsync(core, origin, login.Username, login.Password, onlyEmpty, generated: false);
-        if (filled) Current?.MarkUsed(login.Id);
+        var filled = await RunFillAsync(core, origin, login.Username, login.Password, bySelf: false, generated: false, savedUser: login.Username) > 0;
+        if (filled) { Touch(); MarkUsed(login.Id); }
         return filled;
     }
 
     /// <summary>Puts a new, generated password into the page's new-password fields (saved when the form is sent).</summary>
     public static async Task<bool> FillGeneratedAsync(BrowserTab tab, string password) =>
         tab.Core is { } core && Vault.OriginOf(core.Source) is { } origin
-        && await RunFillAsync(core, origin, "", password, onlyEmpty: false, generated: true);
+        && await RunFillAsync(core, origin, "", password, bySelf: false, generated: true, savedUser: "") > 0;
 
-    private static async Task<bool> RunFillAsync(CoreWebView2 core, string origin, string user, string pass, bool onlyEmpty, bool generated)
-    {
-        static string J(object v) => JsonSerializer.Serialize(v);
-        // The origin is checked again inside the page: the tab may have moved on since the host looked.
-        var script = $$"""
-            ((origin, user, pass, onlyEmpty, generated) => {
-              if (location.origin.toLowerCase() !== origin) return 0;
-              const vis = (el) => el.getClientRects().length > 0;
-              const inputs = [...document.querySelectorAll('input')].filter((i) => vis(i) && !i.disabled && !i.readOnly);
-              const pws = inputs.filter((i) => i.type === 'password');
-              const textish = (i) => /^(text|email|tel|)$/i.test(i.getAttribute('type') || '');
+    private static string J(object v) => JsonSerializer.Serialize(v);
+
+    /// <summary>
+    /// <paramref name="bySelf"/>: strict about which fields (see <see cref="PickScript"/>), never overwrites what's typed, and
+    /// leaves the page alone if another username is typed there already.
+    /// </summary>
+    private static Task<int> RunFillAsync(CoreWebView2 core, string origin, string user, string pass, bool bySelf, bool generated, string savedUser) =>
+        RunIsolatedAsync(core, $$"""
+            ((origin, user, pass, bySelf, generated, savedUser) => {
+              {{OnlyOnOrigin}}
+              {{PickScript}}
               const set = (el, v) => {
-                if (onlyEmpty && el.value) return false;
-                if (!onlyEmpty) el.focus();
+                if (bySelf && el.value) return false;
+                if (!bySelf) el.focus();
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
                 el.dispatchEvent(new Event('input', { bubbles: true }));
                 el.dispatchEvent(new Event('change', { bubbles: true }));
                 return true;
               };
-              let filled = 0;
               if (generated) {
+                const pws = usable(false).filter((i) => i.type === 'password');
                 const fresh = pws.filter((p) => p.autocomplete === 'new-password');
+                let filled = 0;
                 for (const p of fresh.length ? fresh : pws.filter((p) => !p.value)) if (set(p, pass)) filled++;
                 return filled;
               }
-              // A login goes into the current-password field, never into a new-password one.
-              const pw = pws.find((p) => p.autocomplete !== 'new-password') || (onlyEmpty ? null : pws[0]);
-              let u = null;
-              if (pw) {
-                const scope = pw.form ? [...pw.form.elements].filter((e) => inputs.includes(e)) : inputs;
-                const before = scope.filter((i) => textish(i) && (i.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING));
-                u = before[before.length - 1] || null;
-              } else {
-                u = inputs.find((i) => textish(i) && /user|mail|login|account|identifier/i.test(`${i.autocomplete} ${i.type} ${i.name} ${i.id}`)) || null;
-              }
-              if (u && user && set(u, user)) filled++;
-              if (pw && pass && set(pw, pass)) filled++;
+              const { u, pw } = pick(bySelf);
+              if (bySelf && u && u.value && u.value !== savedUser) return 0;
+              let filled = 0;
+              if (u && user && set(u, user)) filled |= {{FilledUser}};
+              if (pw && pass && set(pw, pass)) filled |= {{FilledPassword}};
               return filled;
-            })({{J(origin)}}, {{J(user)}}, {{J(pass)}}, {{J(onlyEmpty)}}, {{J(generated)}})
-            """;
+            })({{J(origin)}}, {{J(user)}}, {{J(pass)}}, {{J(bySelf)}}, {{J(generated)}}, {{J(savedUser)}})
+            """);
+
+    /// <summary>
+    /// Runs a script in <see cref="FillWorld"/> of the tab's page and returns the number it gives (waiting for it, if that's a
+    /// promise). 0 if anything goes wrong or the page is left meanwhile: it's never run in the page's own world instead.
+    /// </summary>
+    private static async Task<int> RunIsolatedAsync(CoreWebView2 core, string script)
+    {
         try
         {
-            var result = await core.ExecuteScriptAsync(script);
-            return int.TryParse(result, out var n) && n > 0;
+            using var tree = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}"));
+            var frame = tree.RootElement.GetProperty("frameTree").GetProperty("frame").GetProperty("id").GetString();
+            using var world = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.createIsolatedWorld",
+                JsonSerializer.Serialize(new { frameId = frame, worldName = FillWorld })));
+            var context = world.RootElement.GetProperty("executionContextId").GetInt32();
+            using var answer = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
+                JsonSerializer.Serialize(new { expression = script, contextId = context, awaitPromise = true, returnByValue = true })));
+            return answer.RootElement.TryGetProperty("result", out var r) && r.TryGetProperty("value", out var v)
+                   && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : 0;
         }
-        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { return false; }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or ArgumentException
+                                      or JsonException or KeyNotFoundException) { return 0; }
     }
 
     // ---- Clipboard ------------------------------------------------------------------------------

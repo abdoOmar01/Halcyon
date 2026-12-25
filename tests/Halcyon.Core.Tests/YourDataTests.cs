@@ -405,6 +405,53 @@ public sealed class YourDataTests : IDisposable
         Assert.Equal("mine", File.ReadAllText(Path.Combine(root, "settings.json")));
     }
 
+    [Theory]
+    [InlineData("settings.json", false)] // stopped before the first file...
+    [InlineData("settings.json", true)]  // ...with the first file moved away and nothing in its place yet...
+    [InlineData("vault.hcv", false)]     // ...between the two files...
+    [InlineData("vault.hcv", true)]      // ...with the vault moved away
+    public void ARestoreThatWasCutOffCarriesOnAndKeepsWhatWasThere(string stoppedAt, bool movedAway)
+    {
+        var root = Path.Combine(_dir, "root4");
+        Directory.CreateDirectory(root);
+        string[] names = ["settings.json", "vault.hcv"];
+        foreach (var n in names) File.WriteAllText(Path.Combine(root, n), "\"backup\"");
+        var zip = Path.Combine(_dir, "cut" + Backup.Extension);
+        Backup.Create(zip, names.ToDictionary(n => n, n => Path.Combine(root, n)), "x");
+        foreach (var n in names) File.WriteAllText(Path.Combine(root, n), "\"mine\"");
+        Directory.CreateDirectory(Backup.KeptDir(root));
+        File.WriteAllText(Path.Combine(Backup.KeptDir(root), "session.json"), "from an earlier restore");
+
+        // Something holds one of the files open (the current one, or the backup's), so the restore stops there.
+        Backup.Stage(zip, root);
+        var stuck = Path.Combine(movedAway ? Backup.PendingDir(root) : root, stoppedAt);
+        using (new FileStream(stuck, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => Backup.ApplyPending(root));
+
+        Assert.True(Backup.ApplyPending(root));
+        foreach (var n in names)
+        {
+            Assert.Equal("\"backup\"", File.ReadAllText(Path.Combine(root, n)));
+            Assert.Equal("\"mine\"", File.ReadAllText(Path.Combine(Backup.KeptDir(root), n)));
+        }
+        Assert.False(File.Exists(Path.Combine(Backup.KeptDir(root), "session.json")));
+        Assert.False(Directory.Exists(Backup.PendingDir(root)));
+    }
+
+    [Fact]
+    public void ABackupThatFailsLeavesNothingBehindAndDoesntStopTheNext()
+    {
+        var file = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(file, "{}");
+        var zip = Path.Combine(_dir, "again" + Backup.Extension);
+        File.WriteAllText(zip + ".partial", "left by a crash");
+        var sources = new Dictionary<string, string> { ["settings.json"] = file };
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => Backup.Create(zip, sources, "x"));
+        Assert.False(File.Exists(zip + ".partial"));
+        Assert.Equal(["settings.json"], Backup.Create(zip, sources, "x").Files);
+    }
+
     private static void Sql(string path, string sql)
     {
         using var c = new SqliteConnection($"Data Source={path};Pooling=False");

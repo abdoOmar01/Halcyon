@@ -74,4 +74,13 @@ public class InternalSchemeTests
             Directory.Delete(temp, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData("javascript:alert(1)", true)]
+    [InlineData("  JavaScript:alert(1)", true)]
+    [InlineData("java\nscript\t:alert(1)", true)]
+    [InlineData("\u0001javascript:alert(1)", true)]
+    [InlineData("https://example.com/javascript:x", false)]
+    [InlineData("halcyon://passwords", false)]
+    public void KnowsScriptAddresses(string url, bool script) => Assert.Equal(script, InternalPages.IsScript(url));
 }

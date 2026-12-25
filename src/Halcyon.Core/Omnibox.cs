@@ -136,6 +136,10 @@ public static class InternalPages
         return path is ("" or "/") && Names.Contains(host) ? host : null;
     }
 
+    /// <summary>A javascript: address, also with the spaces and line breaks browsers skip in one ("java\nscript:").</summary>
+    public static bool IsScript(string url) =>
+        string.Concat(url.Where(c => c > ' ')).StartsWith("javascript:", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsInternal(string? url) =>
         url is not null && url.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase);
 

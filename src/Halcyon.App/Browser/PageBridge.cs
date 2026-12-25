@@ -31,7 +31,7 @@ internal static class PageBridge
 
         object? result;
         string? error = null;
-        try { result = await Dispatch(tab, type, args); }
+        try { result = await Dispatch(tab, InternalPages.PageName(e.Source), type, args); }
         catch (Exception ex) { result = null; error = ex.Message; }
 
         if (tab.Core is null) return; // tab closed meanwhile
@@ -48,8 +48,11 @@ internal static class PageBridge
     private static long Long(JsonObject a, string key) => a[key]?.GetValue<long>() ?? 0;
     private static long? OptLong(JsonObject a, string key) => a[key] is JsonValue v && v.TryGetValue<long>(out var n) ? n : null;
 
-    private static async Task<object?> Dispatch(BrowserTab tab, string type, JsonObject a)
+    /// <param name="page">The internal page that asks ("settings", ...), from the message's source.</param>
+    private static async Task<object?> Dispatch(BrowserTab tab, string? page, string type, JsonObject a)
     {
+        // Passwords are only for the Passwords page: a flaw in any other page can't reach them.
+        if (type.StartsWith("vault.", StringComparison.Ordinal) && page != "passwords") throw new InvalidOperationException("Only the Passwords page can do that.");
         var shell = tab.Owner ?? throw new InvalidOperationException("Tab has no window");
         var db = AppServices.Db;
         var settings = AppServices.Settings;
@@ -189,7 +192,7 @@ internal static class PageBridge
             case "vault.unlock": return new { ok = await VaultService.UnlockAsync(Str(a, "password")), state = VaultState() };
             case "vault.lock": VaultService.Lock(); return VaultState();
             case "vault.list":
-                return OpenVault().Logins.OrderBy(l => HostOf(l.Origin)).ThenBy(l => l.Username).Select(l => new
+                return (VaultService.Peek ?? throw new VaultLockedException()).Logins.OrderBy(l => HostOf(l.Origin)).ThenBy(l => l.Username).Select(l => new
                 {
                     id = l.Id, origin = l.Origin, host = HostOf(l.Origin), username = l.Username, note = l.Note,
                     updated = l.Updated, lastUsed = l.LastUsed,
@@ -221,18 +224,19 @@ internal static class PageBridge
                     Bool(a, "upper", true), Bool(a, "digits", true), Bool(a, "symbols", true));
             case "vault.import":
             {
-                var v = OpenVault();
+                OpenVault();
                 var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Password files (*.csv)|*.csv|All files|*.*", Title = "Import passwords" };
                 if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
                 var (entries, err) = PasswordCsv.Read(await File.ReadAllTextAsync(dlg.FileName));
                 if (err is not null) return new { error = err };
-                var (added, updated) = v.Merge(entries.Select(x => (x.Url, x.Username, x.Password, x.Note)));
+                // Asked for only now: the vault may have locked while the dialog was open.
+                var (added, updated) = OpenVault().Merge(entries.Select(x => (x.Url, x.Username, x.Password, x.Note)));
                 VaultService.NotifyChanged();
                 return new { added, updated, skipped = entries.Count - added - updated };
             }
             case "vault.export":
             {
-                var v = OpenVault();
+                OpenVault();
                 if (!await VaultService.CheckPasswordAsync(Str(a, "password"))) return new { error = "That isn't the master password." };
                 var dlg = new Microsoft.Win32.SaveFileDialog
                 {
@@ -241,8 +245,9 @@ internal static class PageBridge
                     InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 };
                 if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
-                await File.WriteAllTextAsync(dlg.FileName, PasswordCsv.Write(v.Logins), new System.Text.UTF8Encoding(false));
-                return new { path = dlg.FileName, count = v.Logins.Count };
+                var logins = OpenVault().Logins.ToList(); // only now: the vault may have locked while the dialog was open
+                await File.WriteAllTextAsync(dlg.FileName, PasswordCsv.Write(logins), new System.Text.UTF8Encoding(false));
+                return new { path = dlg.FileName, count = logins.Count };
             }
             case "vault.changePassword":
             {
@@ -296,7 +301,7 @@ internal static class PageBridge
     private static System.Windows.Window? OwnerWindow(BrowserTab tab) =>
         tab.View is { } view ? System.Windows.Window.GetWindow(view) : System.Windows.Application.Current.MainWindow;
 
-    private static Vault OpenVault() => VaultService.Current ?? throw new InvalidOperationException("locked");
+    private static Vault OpenVault() => VaultService.Current ?? throw new VaultLockedException();
 
     private static Login FindLogin(JsonObject a) =>
         OpenVault().Logins.FirstOrDefault(l => l.Id == Str(a, "id")) ?? throw new InvalidOperationException("That login is gone.");
@@ -304,7 +309,7 @@ internal static class PageBridge
     private static object VaultState()
     {
         var s = AppServices.Settings.Current;
-        var v = VaultService.Current;
+        var v = VaultService.Peek;
         return new
         {
             exists = VaultService.Exists,
@@ -313,6 +318,7 @@ internal static class PageBridge
             never = v?.NeverSave.ToList() ?? [],
             autoFill = s.VaultAutoFill,
             autoLockMinutes = s.VaultAutoLockMinutes,
+            lockWithWindows = s.VaultLockWithWindows,
             addressAutofill = s.AddressAutofill,
         };
     }
@@ -403,6 +409,7 @@ internal static class PageBridge
                 case "searchSuggestions": s.SearchSuggestions = v?.GetValue<bool>() ?? true; break;
                 case "vaultAutoFill": s.VaultAutoFill = v?.GetValue<bool>() ?? true; break;
                 case "vaultAutoLockMinutes": s.VaultAutoLockMinutes = Math.Clamp(v?.GetValue<int>() ?? 0, 0, 1440); break;
+                case "vaultLockWithWindows": s.VaultLockWithWindows = v?.GetValue<bool>() ?? true; break;
                 case "addressAutofill": s.AddressAutofill = v?.GetValue<bool>() ?? true; break;
                 case "soundEffects": s.SoundEffects = v?.GetValue<bool>() ?? true; break;
                 case "tabLayout": s.TabLayout = v?.GetValue<string>() == "compact" ? "compact" : "classic"; break;

@@ -166,6 +166,88 @@ public sealed class VaultTests : IDisposable
         v.Lock();
         Assert.Empty(v.Logins);
     }
+
+    public static TheoryData<string> Changes => ["upsert", "update", "remove", "used", "merge", "never", "password", "save"];
+
+    [Theory, MemberData(nameof(Changes))]
+    public void ALockedVaultCantBeChangedOrSaved(string change)
+    {
+        var v = NewVault();
+        var login = v.Upsert("https://a.example", "u", "p");
+        var before = File.ReadAllBytes(VaultPath);
+        v.Lock();
+        Assert.True(v.IsLocked);
+        Assert.Throws<VaultLockedException>(() =>
+        {
+            switch (change)
+            {
+                case "upsert": v.Upsert("https://b.example", "x", "y"); break;
+                case "update": v.Update(login with { Password = "z" }); break;
+                case "remove": v.Remove(login.Id); break;
+                case "used": v.MarkUsed(login.Id); break;
+                case "merge": v.Merge([("https://b.example", "x", "imported", "")]); break;
+                case "never": v.SetNeverSave("https://b.example", true); break;
+                case "password": v.ChangePassword("new one", FastIterations); break;
+                case "save": v.Save(); break;
+            }
+        });
+        Assert.Equal(before, File.ReadAllBytes(VaultPath));
+        Assert.Equal("p", Assert.Single(Vault.Unlock(VaultPath, "correct horse")!.Logins).Password);
+    }
+
+    [Fact]
+    public async Task LockingDuringAPasswordChangeLosesNothing()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            File.Delete(VaultPath); File.Delete(VaultPath + ".bak");
+            var v = NewVault();
+            v.Upsert("https://a.example", "u", "p");
+            var change = Task.Run(() => v.ChangePassword("new one", FastIterations));
+            await Task.Delay(i / 2);
+            v.Lock();
+            var changed = true;
+            try { await change; } catch (VaultLockedException) { changed = false; }
+            Assert.Equal("p", Assert.Single(Vault.Unlock(VaultPath, changed ? "new one" : "correct horse")!.Logins).Password);
+        }
+    }
+
+    [Fact]
+    public void AFailedPasswordChangeKeepsTheOldPassword()
+    {
+        var v = NewVault();
+        v.Upsert("https://a.example", "u", "p");
+        using (new FileStream(VaultPath + ".tmp", FileMode.Create, FileAccess.ReadWrite, FileShare.None)) // the save can't write
+            Assert.ThrowsAny<IOException>(() => v.ChangePassword("new one", FastIterations));
+        v.Upsert("https://b.example", "u", "q"); // and the next save doesn't quietly switch
+        Assert.Null(Vault.Unlock(VaultPath, "new one"));
+        Assert.Equal(2, Vault.Unlock(VaultPath, "correct horse")!.Logins.Count);
+    }
+
+    [Fact]
+    public void AfterAPasswordChangeTheOldOneOpensNoCopy()
+    {
+        var v = NewVault();
+        v.Upsert("https://a.example", "u", "p");
+        v.ChangePassword("new one", FastIterations);
+        File.Copy(VaultPath + ".bak", VaultPath, overwrite: true);
+        Assert.Null(Vault.Unlock(VaultPath, "correct horse"));
+        Assert.Equal("p", Assert.Single(Vault.Unlock(VaultPath, "new one")!.Logins).Password);
+    }
+
+    [Fact]
+    public void AMissingVaultComesBackFromItsCopy()
+    {
+        var v = NewVault();
+        v.Upsert("https://a.example", "u", "p1");
+        v.Upsert("https://a.example", "u", "p2");
+        File.Delete(VaultPath);
+        Assert.True(Vault.Exists(VaultPath));
+        Assert.Throws<IOException>(() => NewVault()); // never a new, empty one over it
+        Assert.Equal("p1", Assert.Single(Vault.Unlock(VaultPath, "correct horse")!.Logins).Password);
+        Assert.True(File.Exists(VaultPath));
+        Assert.False(File.Exists(VaultPath + ".tmp"));
+    }
 }
 
 public class PasswordCsvTests

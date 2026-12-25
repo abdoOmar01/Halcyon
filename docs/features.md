@@ -47,12 +47,13 @@ The full list. For the short version, see the [README](../README.md).
 - **Password vault**, Halcyon's own instead of the engine's hidden store:
   - One encrypted file (`vault.hcv`: AES-256-GCM, key from your master password via PBKDF2-SHA256, 600k rounds). Sites and usernames are encrypted too. There's no recovery: forget the master password and the vault is gone.
   - Signing in to a site offers to save or update the login from a **key button** in the address bar, with "Never for this site". Private windows never save.
-  - With one login for a site it fills by itself (switchable); with several, the key button lists them. Logins fill only on their own site (same host, `www.` or not, and port; an http login may be used on https, never the reverse).
+  - With one login for a site it fills by itself once you click or tab into a sign-in field (switchable); with several, the key button lists them. A page gets nothing before that click, and fields you can't see, or forms that send to another site, are only filled from the key button. Logins fill only on their own site (same host, `www.` or not, and port; an http login may be used on https, never the reverse).
   - Sign-up and change-password forms get "Use a strong password" instead.
+  - It locks when Halcyon closes, when you lock Windows or the PC goes to sleep (switchable), and, if you choose, after a while without use.
   - `halcyon://passwords` (☰ → Passwords): search, show, copy (the clipboard is cleared after 30 s), edit, delete, a generator, options, change master password.
   - **Import** CSV exports from Chrome, Edge, Brave, Firefox or Bitwarden. **Export** a CSV every password manager imports; it asks for the master password again and warns that the file isn't encrypted.
   - Passwords the engine saved before the vault existed are brought over when you create it (`Halcyon.Core/EdgeLoginImport.cs`).
-  - Websites can only report their own login forms. Nothing secret is ever sent to a page, except filling the login's own site after you choose it (or by itself, when there's exactly one).
+  - Websites can only report their own login forms. Nothing secret is ever sent to a page, except filling the login's own site after you choose it, or click a sign-in field there. Filling runs in a world of its own, which the page's scripts can't change.
   - For testing, `HALCYON_VAULT_PATH` points the vault at another file.
 
 ## Privacy and security

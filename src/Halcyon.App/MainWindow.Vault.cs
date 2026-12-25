@@ -70,6 +70,7 @@ public partial class MainWindow
             VaultHost.Text = offer.Host;
             VaultUser.Text = offer.Username;
             VaultShowPass.IsChecked = false;
+            VaultShowPass.Visibility = VaultService.Exists && !VaultService.IsUnlocked ? Visibility.Collapsed : Visibility.Visible;
             VaultPass.Text = Dots(offer.Password);
             VaultSaveButton.Content = offer.IsUpdate ? "Update" : "Save";
             VaultOfferNote.Text = !VaultService.Exists
@@ -86,7 +87,7 @@ public partial class MainWindow
         var rows = new List<VaultRow>();
         if (!VaultService.Exists)
             VaultFillNote.Text = "Nothing saved yet. When you sign in to a site, Halcyon offers to keep the password in an encrypted vault on this PC.";
-        else if (VaultService.Current is not { } vault)
+        else if (VaultService.Peek is not { } vault)
             VaultFillNote.Text = "Your passwords are locked.";
         else
         {

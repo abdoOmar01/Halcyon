@@ -20,6 +20,8 @@ public static class Backup
 {
     public const string Extension = ".halcyon-backup";
     private const string ManifestName = "manifest.json";
+    /// <summary>In the pending folder once files are being swapped: if that's cut off, the next start carries on.</summary>
+    private const string StartedName = "started";
     private const int FormatVersion = 1;
     private const long MaxEntryBytes = 4L << 30;
 
@@ -40,18 +42,27 @@ public static class Backup
         var files = KnownFiles.Where(n => sources.TryGetValue(n, out var p) && File.Exists(p)).ToList();
         var manifest = new BackupManifest("Halcyon", FormatVersion, DateTimeOffset.Now, version, files);
         var temp = zipPath + ".partial";
-        using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
+        File.Delete(temp); // left by a backup that was cut off (creating the zip would fail on it)
+        try
         {
-            foreach (var name in files)
+            using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
-                using var from = new FileStream(sources[name], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var to = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
-                from.CopyTo(to);
+                foreach (var name in files)
+                {
+                    using var from = new FileStream(sources[name], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var to = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
+                    from.CopyTo(to);
+                }
+                using var m = zip.CreateEntry(ManifestName).Open();
+                m.Write(JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
             }
-            using var m = zip.CreateEntry(ManifestName).Open();
-            m.Write(JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
+            File.Move(temp, zipPath, overwrite: true);
         }
-        File.Move(temp, zipPath, overwrite: true);
+        catch
+        {
+            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
         return manifest;
     }
 
@@ -140,7 +151,14 @@ public static class Backup
         }
 
         var kept = KeptDir(root);
-        if (Directory.Exists(kept)) Directory.Delete(kept, recursive: true);
+        // Only a restore that's just beginning clears what an earlier one kept. One that was cut off has already moved some of
+        // the current files there, and they're the only copies.
+        var started = Path.Combine(pending, StartedName);
+        if (!File.Exists(started))
+        {
+            if (Directory.Exists(kept)) Directory.Delete(kept, recursive: true);
+            File.WriteAllBytes(started, []);
+        }
         Directory.CreateDirectory(kept);
         foreach (var name in manifest.Files.Where(KnownFiles.Contains))
         {

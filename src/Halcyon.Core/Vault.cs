@@ -7,6 +7,9 @@ namespace Halcyon.Core;
 /// <summary>A saved login. <see cref="Origin"/> is "https://example.com" (scheme, host and any port; no path).</summary>
 public sealed record Login(string Id, string Origin, string Username, string Password, string Note, long Created, long Updated, long LastUsed);
 
+/// <summary>The vault was locked meanwhile (by its timer, by Windows locking, or in another window), so nothing was changed.</summary>
+public sealed class VaultLockedException() : InvalidOperationException("Your passwords were locked meanwhile. Unlock them and try again.");
+
 /// <summary>
 /// Halcyon's password vault: one file, encrypted with a key derived from the master password. Everything inside is encrypted,
 /// sites and usernames included, so the file doesn't even say which sites you use.
@@ -25,6 +28,9 @@ public sealed class Vault
     private byte[] _salt;
     private int _iterations;
     private Body _body;
+    /// <summary>Every change and save holds this: changing the master password runs on another thread than the rest.</summary>
+    private readonly Lock _gate = new();
+    private bool _locked;
 
     private sealed class Body
     {
@@ -43,12 +49,23 @@ public sealed class Vault
     public IReadOnlyList<Login> Logins => _body.Logins;
     public IReadOnlyList<string> NeverSave => _body.NeverSave;
 
-    public static bool Exists(string path) => File.Exists(path);
+    /// <summary>Is there a vault here? The copy from before the last save (.bak) counts too: <see cref="Unlock"/> brings it back.</summary>
+    public static bool Exists(string path) => File.Exists(path) || File.Exists(path + ".bak");
+
+    /// <summary>The vault file is gone but the copy from before the last save is still there: put that back.</summary>
+    private static void BringBackCopy(string path)
+    {
+        if (!File.Exists(path) && File.Exists(path + ".bak"))
+        {
+            File.Copy(path + ".bak", path + ".tmp", overwrite: true);
+            File.Move(path + ".tmp", path);
+        }
+    }
 
     /// <summary>Makes a new, empty vault file. Fails if one is already there.</summary>
     public static Vault Create(string path, string password, int iterations = DefaultIterations)
     {
-        if (File.Exists(path)) throw new IOException("A vault already exists.");
+        if (Exists(path)) throw new IOException("A vault already exists.");
         if (string.IsNullOrEmpty(password)) throw new ArgumentException("The master password can't be empty.", nameof(password));
         var salt = RandomNumberGenerator.GetBytes(16);
         var vault = new Vault(path, Derive(password, salt, iterations), salt, iterations, new Body());
@@ -59,6 +76,7 @@ public sealed class Vault
     /// <summary>Opens the vault, or returns null if the password is wrong (or the file was tampered with).</summary>
     public static Vault? Unlock(string path, string password)
     {
+        BringBackCopy(path);
         var data = File.ReadAllBytes(path);
         if (data.Length < HeaderSize + 16 || !data.AsSpan(0, 4).SequenceEqual(Magic))
             throw new InvalidDataException("This isn't a Halcyon vault file.");
@@ -72,23 +90,48 @@ public sealed class Vault
             JsonSerializer.Deserialize<Body>(body, Json) ?? new Body());
     }
 
-    /// <summary>Re-encrypts everything under a new master password (and a fresh salt).</summary>
-    public void ChangePassword(string newPassword)
+    /// <summary>
+    /// Re-encrypts everything under a new master password (and a fresh salt). The new key is only taken once the file is
+    /// saved with it, so a failed save leaves the old password working.
+    /// </summary>
+    public void ChangePassword(string newPassword, int iterations = DefaultIterations)
     {
         if (string.IsNullOrEmpty(newPassword)) throw new ArgumentException("The master password can't be empty.", nameof(newPassword));
         var salt = RandomNumberGenerator.GetBytes(16);
-        var key = Derive(newPassword, salt, DefaultIterations);
-        CryptographicOperations.ZeroMemory(_key);
-        _key = key; _salt = salt; _iterations = DefaultIterations;
-        Save();
+        var key = Derive(newPassword, salt, iterations); // slow, so outside the lock
+        lock (_gate)
+        {
+            try
+            {
+                ThrowIfLocked();
+                Write(key, salt, iterations);
+            }
+            catch { CryptographicOperations.ZeroMemory(key); throw; }
+            CryptographicOperations.ZeroMemory(_key);
+            _key = key; _salt = salt; _iterations = iterations;
+            // Once more, so the copy (.bak) doesn't open with the old password either. The change itself is already saved.
+            try { Write(_key, _salt, _iterations); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
-    /// <summary>Forgets the key and the logins. The object is useless afterwards: unlock again for a new one.</summary>
+    /// <summary>
+    /// Forgets the key and the logins. The object is useless afterwards: changing or saving it throws
+    /// <see cref="VaultLockedException"/>. Unlock again for a new one.
+    /// </summary>
     public void Lock()
     {
-        CryptographicOperations.ZeroMemory(_key);
-        _body = new Body();
+        lock (_gate)
+        {
+            _locked = true;
+            CryptographicOperations.ZeroMemory(_key);
+            _body = new Body();
+        }
     }
+
+    public bool IsLocked { get { lock (_gate) return _locked; } }
+
+    private void ThrowIfLocked() { if (_locked) throw new VaultLockedException(); }
 
     // ---- Logins ------------------------------------------------------------------------------
 
@@ -107,84 +150,108 @@ public sealed class Vault
     /// <summary>Saves a login: updates the password if this site and username are already saved, otherwise adds it.</summary>
     public Login Upsert(string url, string username, string password, string note = "")
     {
-        var origin = OriginOf(url) ?? throw new ArgumentException("Only web addresses can have logins.", nameof(url));
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == username);
-        Login saved;
-        if (i >= 0)
+        lock (_gate)
         {
-            var old = _body.Logins[i];
-            saved = old with { Password = password, Note = note.Length > 0 ? note : old.Note, Updated = now };
-            _body.Logins[i] = saved;
+            ThrowIfLocked();
+            var origin = OriginOf(url) ?? throw new ArgumentException("Only web addresses can have logins.", nameof(url));
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == username);
+            Login saved;
+            if (i >= 0)
+            {
+                var old = _body.Logins[i];
+                saved = old with { Password = password, Note = note.Length > 0 ? note : old.Note, Updated = now };
+                _body.Logins[i] = saved;
+            }
+            else
+            {
+                saved = new Login(Guid.NewGuid().ToString("N"), origin, username, password, note, now, now, 0);
+                _body.Logins.Add(saved);
+            }
+            _body.NeverSave.RemoveAll(o => SameSite(o, origin));
+            Save();
+            return saved;
         }
-        else
-        {
-            saved = new Login(Guid.NewGuid().ToString("N"), origin, username, password, note, now, now, 0);
-            _body.Logins.Add(saved);
-        }
-        _body.NeverSave.RemoveAll(o => SameSite(o, origin));
-        Save();
-        return saved;
     }
 
     public bool Update(Login login)
     {
-        var i = _body.Logins.FindIndex(l => l.Id == login.Id);
-        if (i < 0) return false;
-        var origin = OriginOf(login.Origin) ?? _body.Logins[i].Origin;
-        _body.Logins[i] = login with { Origin = origin, Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
-        Save();
-        return true;
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            var i = _body.Logins.FindIndex(l => l.Id == login.Id);
+            if (i < 0) return false;
+            var origin = OriginOf(login.Origin) ?? _body.Logins[i].Origin;
+            _body.Logins[i] = login with { Origin = origin, Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+            Save();
+            return true;
+        }
     }
 
     public bool Remove(string id)
     {
-        if (_body.Logins.RemoveAll(l => l.Id == id) == 0) return false;
-        Save();
-        return true;
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            if (_body.Logins.RemoveAll(l => l.Id == id) == 0) return false;
+            Save();
+            return true;
+        }
     }
 
     public void MarkUsed(string id)
     {
-        var i = _body.Logins.FindIndex(l => l.Id == id);
-        if (i < 0) return;
-        _body.Logins[i] = _body.Logins[i] with { LastUsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
-        Save();
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            var i = _body.Logins.FindIndex(l => l.Id == id);
+            if (i < 0) return;
+            _body.Logins[i] = _body.Logins[i] with { LastUsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+            Save();
+        }
     }
 
     /// <summary>Adds many logins at once (imports). Returns how many were added and how many updated an existing one.</summary>
     public (int Added, int Updated) Merge(IEnumerable<(string Url, string Username, string Password, string Note)> logins)
     {
-        int added = 0, updated = 0;
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        foreach (var (url, user, pass, note) in logins)
+        lock (_gate)
         {
-            if (OriginOf(url) is not { } origin || pass.Length == 0) continue;
-            var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == user);
-            if (i >= 0)
+            ThrowIfLocked();
+            int added = 0, updated = 0;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (var (url, user, pass, note) in logins)
             {
-                if (_body.Logins[i].Password == pass) continue;
-                _body.Logins[i] = _body.Logins[i] with { Password = pass, Updated = now };
-                updated++;
+                if (OriginOf(url) is not { } origin || pass.Length == 0) continue;
+                var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == user);
+                if (i >= 0)
+                {
+                    if (_body.Logins[i].Password == pass) continue;
+                    _body.Logins[i] = _body.Logins[i] with { Password = pass, Updated = now };
+                    updated++;
+                }
+                else
+                {
+                    _body.Logins.Add(new Login(Guid.NewGuid().ToString("N"), origin, user, pass, note, now, now, 0));
+                    added++;
+                }
             }
-            else
-            {
-                _body.Logins.Add(new Login(Guid.NewGuid().ToString("N"), origin, user, pass, note, now, now, 0));
-                added++;
-            }
+            if (added + updated > 0) Save();
+            return (added, updated);
         }
-        if (added + updated > 0) Save();
-        return (added, updated);
     }
 
     public bool IsNeverSave(string url) => OriginOf(url) is { } o && _body.NeverSave.Any(n => SameSite(n, o));
 
     public void SetNeverSave(string url, bool never)
     {
-        if (OriginOf(url) is not { } origin) return;
-        _body.NeverSave.RemoveAll(n => SameSite(n, origin));
-        if (never) _body.NeverSave.Add(origin);
-        Save();
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            if (OriginOf(url) is not { } origin) return;
+            _body.NeverSave.RemoveAll(n => SameSite(n, origin));
+            if (never) _body.NeverSave.Add(origin);
+            Save();
+        }
     }
 
     // ---- Origins -----------------------------------------------------------------------------
@@ -240,13 +307,22 @@ public sealed class Vault
     /// <summary>Encrypts with a fresh nonce and replaces the file atomically, keeping the previous one as .bak.</summary>
     public void Save()
     {
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            Write(_key, _salt, _iterations);
+        }
+    }
+
+    private void Write(byte[] key, byte[] salt, int iterations)
+    {
         var plain = JsonSerializer.SerializeToUtf8Bytes(_body, Json);
         var data = new byte[HeaderSize + 16 + plain.Length];
         Magic.CopyTo(data, 0);
-        BitConverter.TryWriteBytes(data.AsSpan(4), _iterations);
-        _salt.CopyTo(data, 8);
+        BitConverter.TryWriteBytes(data.AsSpan(4), iterations);
+        salt.CopyTo(data, 8);
         RandomNumberGenerator.Fill(data.AsSpan(24, 12));
-        using (var gcm = new AesGcm(_key, 16))
+        using (var gcm = new AesGcm(key, 16))
             gcm.Encrypt(data.AsSpan(24, 12), plain, data.AsSpan(HeaderSize + 16), data.AsSpan(HeaderSize, 16), data.AsSpan(0, HeaderSize));
         CryptographicOperations.ZeroMemory(plain);
 

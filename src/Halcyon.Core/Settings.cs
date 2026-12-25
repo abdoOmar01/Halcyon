@@ -109,6 +109,9 @@ public sealed class Settings
     /// <summary>Lock the vault after this many minutes without using it; 0 = stay unlocked until Halcyon closes.</summary>
     public int VaultAutoLockMinutes { get; set; }
 
+    /// <summary>Lock the vault when Windows locks, the user signs out or switches, or the PC goes to sleep.</summary>
+    public bool VaultLockWithWindows { get; set; } = true;
+
     /// <summary>The logins the engine saved before the vault existed have been brought over (done once).</summary>
     public bool EdgePasswordsImported { get; set; }
 
