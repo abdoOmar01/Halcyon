@@ -34,6 +34,10 @@ Glossy glass, sky and aqua gradients, soft glows and bubbles. No AI, no account,
 
 <img src="docs/images/themes.png" alt="The New Tab page in the Sky, Aqua, Amethyst and Night themes">
 
+**A welcome, once.** Pick a theme, bring your bookmarks and history, choose a search engine. Or skip it all.
+
+<img src="docs/images/welcome.png" alt="The welcome page, with four theme cards, an importer for bookmarks and history, and a search engine picker">
+
 | Reader view | Password vault |
 |---|---|
 | <img src="docs/images/reader.png" alt="An article in reader view, on a clean glass page"> | <img src="docs/images/passwords.png" alt="The Passwords page with made-up logins and a password generator"> |
@@ -65,7 +69,7 @@ Get the latest version from [**Releases**](../../releases/latest). They all hold
 
 - **"Windows protected your PC"?** The builds aren't code-signed yet. Choose **More info → Run anyway**.
 - **Updates:** an installed Halcyon downloads new versions in the background and puts them in when you restart or close it. You can turn this off in Settings. With a zip, close Halcyon and replace the folder with the new one, keeping `Pages` and `Filters` next to `Halcyon.exe`.
-- **Default browser (from version 0.3.1):** once it's installed, choose **Make default…** on the welcome page or in Settings, then pick Halcyon in Windows Settings. Zip copies can't be the default.
+- **Default browser:** once it's installed, choose **Make default…** on the welcome page or in Settings, then pick Halcyon in Windows Settings. Zip copies can't be the default.
 - **Your data stays put.** Bookmarks, history and passwords live in `%LOCALAPPDATA%\Halcyon`, apart from the program. Updating leaves them alone, and so does uninstalling: delete that folder yourself if you want them gone.
 - **On Windows 10,** the installer adds the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it's missing. With a zip, get it yourself if Halcyon asks. Windows 11 already has it.
 
