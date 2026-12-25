@@ -58,6 +58,20 @@ public static class HttpsOnly
         return !host.Contains('.'); // a single-word name like "router" or "nas" is on your own network
     }
 
+    /// <summary>An address on this PC itself (localhost, 127.0.0.1): unlike the rest of a network, nobody else can answer for it.</summary>
+    public static bool IsThisPc(Uri uri)
+    {
+        var host = HostKey(uri.IdnHost).Trim('[', ']');
+        return host == "localhost" || host.EndsWith(".localhost", StringComparison.Ordinal) || IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip);
+    }
+
+    /// <summary>
+    /// Is the site at this address surely the one it was before? Not on plain http, where anyone on the network can pretend to
+    /// be it (another Wi-Fi's router has the same address as yours), except on this PC itself.
+    /// </summary>
+    public static bool IsProven(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp && IsThisPc(u));
+
     private static bool IsPrivate(IPAddress ip)
     {
         if (IPAddress.IsLoopback(ip)) return true;

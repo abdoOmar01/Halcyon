@@ -237,11 +237,18 @@ internal sealed partial class BrowserTab : ObservableObject
             CoreWebView2WebResourceRequestSourceKinds.All);
         core.WebResourceRequested += OnWebResourceRequested;
 
+        _leaving = null;
+        _held.Clear();
         core.NavigationStarting += OnNavigationStarting;
+        core.NavigationStarting += (_, e) => { if (!e.Cancel) _leaving = e.NavigationId; }; // after the one above, which may cancel it
         // Halcyon's pages are never shown inside a frame, so no website can frame one to trick you into clicking it.
         core.FrameNavigationStarting += (_, e) => { if (InternalPages.IsInternal(e.Uri)) e.Cancel = true; };
         core.NavigationCompleted += OnNavigationCompleted;
-        core.ContentLoading += (_, e) => OnContentLoading(e);
+        core.ContentLoading += (_, e) =>
+        {
+            if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
+            OnContentLoading(e);
+        };
         core.SourceChanged += (_, _) => UpdateFromSource();
         core.HistoryChanged += (_, _) => _ = SyncHistoryAsync();
         core.DocumentTitleChanged += OnTitleChanged;
@@ -269,6 +276,31 @@ internal sealed partial class BrowserTab : ObservableObject
             (_, e) => Security = SecurityDetails.Parse(e.ParameterObjectAsJson);
         _ = EnableSecurityEventsAsync(core);
         AppServices.Downloads.Attach(core, IsPrivate, item => Owner?.OnDownloadStarted(item));
+    }
+
+    // ---- Messages to Halcyon's own pages ---------------------------------------------------------
+
+    /// <summary>The navigation under way, until its document takes over or it ends without one (a download, a stop).</summary>
+    private ulong? _leaving;
+    private readonly List<(string Page, string Json)> _held = [];
+
+    /// <summary>
+    /// Sends a message to the internal page it's for ("settings", ...), and nowhere else. A message goes to whatever document the
+    /// tab has when it arrives, so while the page is being left it's held: until the page turns out to stay, or for good.
+    /// </summary>
+    internal void PostToPage(string? page, string json)
+    {
+        if (page is null || Core is not { } core) return;
+        if (_leaving is not null) { _held.Add((page, json)); return; }
+        if (InternalPages.PageName(core.Source) == page) core.PostWebMessageAsJson(json);
+    }
+
+    private void StayedOnPage()
+    {
+        _leaving = null;
+        var held = _held.ToList();
+        _held.Clear();
+        foreach (var (page, json) in held) PostToPage(page, json);
     }
 
     private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
@@ -660,6 +692,7 @@ internal sealed partial class BrowserTab : ObservableObject
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         IsLoading = false;
+        if (e.NavigationId == _leaving) StayedOnPage();
         PerfLog.Stage(this, "loaded");
         var core = Core;
         if (core is null) return;

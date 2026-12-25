@@ -153,6 +153,8 @@ internal static class VaultService
             Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockWithWindows(); };
         }
         StateChanged?.Invoke();
+        // After what opened it: a new vault is about to get the old store's logins.
+        Application.Current.Dispatcher.BeginInvoke(OfferToDeleteOldCopies, DispatcherPriority.ApplicationIdle);
     }
 
     private static void Touch() => _lastUse = DateTime.UtcNow;
@@ -228,35 +230,121 @@ internal static class VaultService
 
     // ---- The engine's old password store --------------------------------------------------------
 
+    /// <summary>The logins the engine (WebView2) saved in Halcyon's profile, or null if it has no store. Only Halcyon's own profile is read.</summary>
+    private static EdgeLoginImport.Result? ReadEngineStore(out bool hasKey)
+    {
+        hasKey = false;
+        var root = Path.Combine(AppPaths.WebData, "EBWebView");
+        var localState = Path.Combine(root, "Local State");
+        var loginData = Path.Combine(root, "Default", "Login Data");
+        if (!File.Exists(localState) || !File.Exists(loginData)) return null;
+        string json;
+        using (var f = new FileStream(localState, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var reader = new StreamReader(f))
+            json = reader.ReadToEnd();
+        var key = EdgeLoginImport.KeyFromLocalState(json, b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+        hasKey = key is not null;
+        var r = EdgeLoginImport.Read(loginData, key ?? new byte[32]); // without the key they're all counted as unreadable
+        if (key is not null) CryptographicOperations.ZeroMemory(key);
+        return r;
+    }
+
+    private static bool IsStoreProblem(Exception e) =>
+        e is IOException or UnauthorizedAccessException or CryptographicException or Microsoft.Data.Sqlite.SqliteException;
+
     /// <summary>
-    /// Copies the logins the engine (WebView2) saved in Halcyon's profile into the vault. Only Halcyon's own profile is read.
+    /// Copies the logins in the engine's store into the vault. Ones the vault has already stay as they are: the engine's are older.
     /// </summary>
     public static (int Added, int Updated, int Unreadable, string? Error) ImportFromEngine()
     {
         if (_vault is not { } vault) return (0, 0, 0, "The vault is locked.");
-        var root = Path.Combine(AppPaths.WebData, "EBWebView");
-        var localState = Path.Combine(root, "Local State");
-        var loginData = Path.Combine(root, "Default", "Login Data");
         try
         {
-            if (!File.Exists(localState) || !File.Exists(loginData)) return (0, 0, 0, null);
-            string json;
-            using (var f = new FileStream(localState, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(f))
-                json = reader.ReadToEnd();
-            var key = EdgeLoginImport.KeyFromLocalState(json, b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
-            if (key is null) return (0, 0, 0, "The engine's password key couldn't be read.");
-            var r = EdgeLoginImport.Read(loginData, key);
-            CryptographicOperations.ZeroMemory(key);
-            var (added, updated) = vault.Merge(r.Logins.Select(l => (l.Url, l.Username, l.Password, l.Note)));
+            if (ReadEngineStore(out var hasKey) is not { } r) return (0, 0, 0, null);
+            if (!hasKey) return (0, 0, 0, "The engine's password key couldn't be read.");
+            var (added, updated) = vault.Merge(r.Logins.Select(l => (l.Url, l.Username, l.Password, l.Note)), keepExisting: true);
             AppServices.Settings.Update(s => s.EdgePasswordsImported = true);
             StateChanged?.Invoke();
             return (added, updated, r.Unreadable, null);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception e) when (IsStoreProblem(e)) { return (0, 0, 0, e.Message); }
+    }
+
+    /// <summary>
+    /// The passwords still in the engine's store, next to the vault but not protected by the master password. Null while the
+    /// vault is locked (there's nothing to compare them with) or if the store can't be read right now.
+    /// </summary>
+    public static async Task<EdgeLoginImport.OldCopies?> OldCopiesAsync()
+    {
+        if (Peek is not { } vault) return null;
+        var logins = vault.Logins.ToList();
+        try { return await Task.Run(() => ReadEngineStore(out _) is { } r ? EdgeLoginImport.Compare(r, logins) : new(0, 0, 0)); }
+        catch (Exception e) when (IsStoreProblem(e)) { return null; }
+    }
+
+    /// <summary>
+    /// Has the engine delete the passwords in its own store, if every one of them is in the vault (checked again now).
+    /// Throws, saying why, if they weren't deleted.
+    /// </summary>
+    public static async Task DeleteOldCopiesAsync()
+    {
+        if (await OldCopiesAsync() is not { } copies) throw new InvalidOperationException("The old copies couldn't be checked, so nothing was deleted.");
+        if (copies.Count == 0) return;
+        if (!copies.CanDelete) throw new InvalidOperationException("Some of the old copies aren't in your vault, so nothing was deleted.");
+        // A private window's profile is another one.
+        if (WindowManager.Windows.Select(w => w.NormalProfile).FirstOrDefault(p => p is not null) is not { } profile)
+            throw new InvalidOperationException("Open a normal window first.");
+        await profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.PasswordAutosave);
+        for (var i = 0; i < 10; i++) // the engine writes its file a moment later
         {
-            return (0, 0, 0, e.Message);
+            if (await OldCopiesAsync() is { Count: 0 }) return;
+            await Task.Delay(500);
         }
+        throw new InvalidOperationException("The web engine didn't delete them. Restart Halcyon and try again.");
+    }
+
+    private static bool _offering;
+
+    /// <summary>Asks, once ever, whether to delete the engine's old copies: some time after the vault opens, when nothing else is going on.</summary>
+    private static async void OfferToDeleteOldCopies()
+    {
+        if (_offering || AppServices.Settings.Current.EngineCopiesAsked) return;
+        _offering = true;
+        try
+        {
+            if (await OldCopiesAsync() is not { CanDelete: true }) return;
+            // Not in the middle of saving or filling, over another dialog, or in a private window.
+            for (var i = 0; i < 300 && Peek is not null; i++)
+            {
+                await Task.Delay(2000);
+                if (Application.Current.Windows.OfType<AeroDialog>().Any()) continue;
+                if (WindowManager.Windows.FirstOrDefault(w => w is { IsActive: true, IsPrivate: false, IsEnabled: true }) is not { } owner) continue;
+                if (await OldCopiesAsync() is not { CanDelete: true } copies) return; // again: that was a while ago
+                var one = copies.Count == 1;
+                var yes = AeroDialog.Show(owner, new AeroDialogOptions
+                {
+                    Heading = "Delete old password copies?",
+                    Icon = "IconKey",
+                    Message = $"{Count(copies.Count, "password")} that Halcyon brought into your vault {(one ? "is" : "are")} also still in the web engine's old store. " +
+                              $"Your master password doesn't protect {(one ? "that copy" : "those copies")}.\n\n" +
+                              $"{(one ? "It is" : "All of them are")} in your vault. Deleting the old {(one ? "copy" : "copies")} can't be undone, so be sure you know your master password.",
+                    OkText = one ? "Delete old copy" : "Delete old copies",
+                    CancelText = "Keep",
+                }).Ok;
+                AppServices.Settings.Update(s => s.EngineCopiesAsked = true);
+                if (yes)
+                {
+                    try { await DeleteOldCopiesAsync(); }
+                    catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException)
+                    {
+                        AeroDialog.Show(owner, new AeroDialogOptions { Heading = "The old copies weren't deleted", Icon = "IconKey", Message = e.Message, CancelText = null });
+                    }
+                }
+                StateChanged?.Invoke(); // the Passwords page shows whether there are any
+                return;
+            }
+        }
+        finally { _offering = false; }
     }
 
     // ---- Pages ----------------------------------------------------------------------------------
@@ -470,6 +558,7 @@ internal static class VaultService
     {
         if (tab.AutoFillDone || tab.IsPrivate || !AppServices.Settings.Current.VaultAutoFill || tab.Core is not { } core) return;
         if (Vault.OriginOf(core.Source) is not { } origin) return;
+        if (!HttpsOnly.IsProven(origin)) return; // plain http: only from the key button
         tab.AutoFillDone = true; // one of these per page, however many forms it reports
 
         // isTrusted: a real click or key, not one the page made up. It ends with the page (then the answer isn't 1).
@@ -580,20 +669,37 @@ internal static class VaultService
     // ---- Clipboard ------------------------------------------------------------------------------
 
     private static DispatcherTimer? _clipTimer;
+    /// <summary>The secret Halcyon put on the clipboard and hasn't cleared yet.</summary>
+    private static string? _copied;
 
-    /// <summary>Copies a secret, and clears the clipboard 30 seconds later if it still holds it.</summary>
+    /// <summary>
+    /// Copies a secret, and clears the clipboard 30 seconds later (or when Halcyon closes) if it still holds it. It's marked so
+    /// that Windows keeps it out of the clipboard history (Win+V) and off your other devices.
+    /// </summary>
     public static void CopySecret(string text)
     {
-        try { Clipboard.SetText(text); }
+        var data = new DataObject();
+        data.SetText(text);
+        // The names and values Windows documents: any data for the first, a DWORD of 0 ("no") for the others.
+        data.SetData("ExcludeClipboardContentFromMonitorProcessing", new MemoryStream(new byte[4]));
+        data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
+        data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
+        try { Clipboard.SetDataObject(data, copy: true); }
         catch (System.Runtime.InteropServices.COMException) { return; }
+        _copied = text;
         _clipTimer?.Stop();
         _clipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _clipTimer.Tick += (_, _) =>
-        {
-            _clipTimer?.Stop();
-            try { if (Clipboard.ContainsText() && Clipboard.GetText() == text) Clipboard.Clear(); }
-            catch (System.Runtime.InteropServices.COMException) { }
-        };
+        _clipTimer.Tick += (_, _) => ClearCopied();
         _clipTimer.Start();
+    }
+
+    /// <summary>Clears the clipboard if it still holds the secret copied last.</summary>
+    public static void ClearCopied()
+    {
+        _clipTimer?.Stop();
+        if (_copied is not { } text) return;
+        _copied = null;
+        try { if (Clipboard.ContainsText() && Clipboard.GetText() == text) Clipboard.Clear(); }
+        catch (System.Runtime.InteropServices.COMException) { }
     }
 }

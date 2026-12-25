@@ -7,7 +7,7 @@ const halcyon = (() => {
   const transport = window.chrome?.webview ?? null;
   const pending = new Map();
   const listeners = {};
-  let seq = 0;
+  let seq = Math.floor(Math.random() * 2 ** 30); // so an answer meant for the page before this one matches nothing here
 
   transport?.addEventListener('message', (e) => {
     const m = e.data;

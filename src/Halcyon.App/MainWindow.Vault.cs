@@ -13,6 +13,11 @@ public partial class MainWindow
     private sealed record VaultRow(Login Login, string Name);
 
     private DateTime _vaultClosedAt, _vaultOpenedAt;
+
+    /// <summary>The profile normal windows share, if one of this window's tabs has its engine running. Null for private windows.</summary>
+    internal Microsoft.Web.WebView2.Core.CoreWebView2Profile? NormalProfile =>
+        IsPrivate ? null : _vm.Tabs.Select(t => t.Core).FirstOrDefault(c => c is not null)?.Profile;
+
     private BrowserTab? _vaultTab;
 
     private void InitVault()

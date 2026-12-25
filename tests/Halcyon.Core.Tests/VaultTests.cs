@@ -159,6 +159,16 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void MergeCanLeaveWhatsThereAlone()
+    {
+        var v = NewVault();
+        v.Upsert("https://a.example", "u", "newer");
+        var (added, updated) = v.Merge([("https://www.a.example/login", "u", "older", ""), ("https://b.example", "u", "p", "")], keepExisting: true);
+        Assert.Equal((1, 0), (added, updated));
+        Assert.Equal("newer", v.Get("https://a.example", "u")!.Password);
+    }
+
+    [Fact]
     public void LockForgetsLogins()
     {
         var v = NewVault();
@@ -378,5 +388,23 @@ public sealed class EdgeLoginImportTests : IDisposable
         var l = Assert.Single(r.Logins);
         Assert.Equal(("https://example.com/login", "ana", "pässword"), (l.Url, l.Username, l.Password));
         Assert.Equal(2, r.Unreadable);
+        Assert.Equal(1, r.Other);
+    }
+
+    [Fact]
+    public void OldCopiesCanOnlyGoWhenTheVaultHasThemAll()
+    {
+        static PasswordCsv.Entry Old(string url, string user) => new(url, user, "old", "");
+        static Login Saved(string origin, string user) => new("1", origin, user, "maybe newer", "", 0, 0, 0);
+        List<PasswordCsv.Entry> two = [Old("https://a.example/login", "ana"), Old("https://b.example/", "bo")];
+
+        Assert.Equal(new(2, 0, 0), EdgeLoginImport.Compare(new(two, 0), [Saved("https://www.a.example", "ana"), Saved("https://b.example", "bo")]));
+        Assert.True(EdgeLoginImport.Compare(new(two, 0), [Saved("https://a.example", "ana"), Saved("https://b.example", "bo")]).CanDelete);
+
+        Assert.Equal(new(2, 1, 0), EdgeLoginImport.Compare(new(two, 0), [Saved("https://a.example", "ana"), Saved("https://b.example", "someone else")]));
+        Assert.Equal(new(2, 1, 0), EdgeLoginImport.Compare(new(two, 0), [Saved("https://a.example", "ana"), Saved("http://b.example", "bo")]));
+        Assert.False(EdgeLoginImport.Compare(new(two, 1), [Saved("https://a.example", "ana"), Saved("https://b.example", "bo")]).CanDelete);
+        Assert.False(EdgeLoginImport.Compare(new(two, 0, Other: 1), [Saved("https://a.example", "ana"), Saved("https://b.example", "bo")]).CanDelete);
+        Assert.False(EdgeLoginImport.Compare(new([], 0), []).CanDelete); // nothing to delete
     }
 }

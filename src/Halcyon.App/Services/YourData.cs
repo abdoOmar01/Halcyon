@@ -18,7 +18,7 @@ internal static class YourData
     private static List<BrowserProfile> _browsers = [];
 
     /// <summary>Where the file dialogs start: Documents, or a separate profile's own folder (HALCYON_DATA_DIR), so tests stay out of yours.</summary>
-    private static string Documents => AppPaths.IsDefaultRoot ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : AppPaths.Root;
+    internal static string Documents => AppPaths.IsDefaultRoot ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : AppPaths.Root;
     private static string Stamp => DateTime.Now.ToString("yyyy-MM-dd");
 
     // ---- Importing ------------------------------------------------------------------------------

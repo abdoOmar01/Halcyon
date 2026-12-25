@@ -13,7 +13,26 @@ namespace Halcyon.Core;
 /// </summary>
 public static class EdgeLoginImport
 {
-    public sealed record Result(List<PasswordCsv.Entry> Logins, int Unreadable);
+    /// <param name="Other">Passwords that aren't for a website (e.g. android://), so the vault can't take them.</param>
+    public sealed record Result(List<PasswordCsv.Entry> Logins, int Unreadable, int Other = 0);
+
+    /// <summary>What's left in the engine's store: how many passwords, and how many of them the vault doesn't have or can't be compared.</summary>
+    public sealed record OldCopies(int Count, int Missing, int Unreadable)
+    {
+        /// <summary>Every one is in the vault. The engine can only delete all of them together, so this has to hold for all.</summary>
+        public bool CanDelete => Count > 0 && Missing == 0 && Unreadable == 0;
+    }
+
+    /// <summary>
+    /// Compares the engine's store with the vault. A login the vault has for the same site and username counts, whatever the
+    /// password: the engine stopped saving when the vault came, so its copy is the same or older.
+    /// </summary>
+    public static OldCopies Compare(Result store, IReadOnlyList<Login> vault)
+    {
+        var missing = store.Logins.Count(e => Vault.OriginOf(e.Url) is not { } origin
+                                              || !vault.Any(l => l.Username == e.Username && Vault.SameSite(l.Origin, origin)));
+        return new OldCopies(store.Logins.Count + store.Unreadable + store.Other, missing + store.Other, store.Unreadable);
+    }
 
     /// <summary>The AES key from Local State's JSON. <paramref name="unprotect"/> is DPAPI (ProtectedData.Unprotect, CurrentUser).</summary>
     public static byte[]? KeyFromLocalState(string localStateJson, Func<byte[], byte[]> unprotect)
@@ -32,12 +51,12 @@ public static class EdgeLoginImport
 
     /// <summary>
     /// Reads a Login Data file. It's copied first (the engine keeps it open), and the copy is deleted afterwards.
-    /// Entries the user marked "never save" and non-web entries (e.g. android://) are skipped.
+    /// Entries the user marked "never save" and non-web entries (e.g. android://) are skipped, the latter counted.
     /// </summary>
     public static Result Read(string loginDataPath, byte[] key)
     {
         var logins = new List<PasswordCsv.Entry>();
-        var unreadable = 0;
+        int unreadable = 0, other = 0;
         var tmp = System.IO.Path.GetTempFileName();
         try
         {
@@ -53,10 +72,10 @@ public static class EdgeLoginImport
             while (r.Read())
             {
                 var url = r.IsDBNull(0) ? "" : r.GetString(0);
-                if (Vault.OriginOf(url) is null) continue;
                 var user = r.IsDBNull(1) ? "" : r.GetString(1);
                 var blob = r.IsDBNull(2) ? [] : (byte[])r.GetValue(2);
                 if (blob.Length == 0) continue;
+                if (Vault.OriginOf(url) is null) { other++; continue; }
                 if (Decrypt(blob, key) is { } pass) logins.Add(new PasswordCsv.Entry(url, user, pass, ""));
                 else unreadable++;
             }
@@ -66,7 +85,7 @@ public static class EdgeLoginImport
             SqliteConnection.ClearAllPools();
             try { File.Delete(tmp); } catch (IOException) { }
         }
-        return new Result(logins, unreadable);
+        return new Result(logins, unreadable, other);
     }
 
     /// <summary>A "v10" value, or null for anything else (other versions, damaged data).</summary>

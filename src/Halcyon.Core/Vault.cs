@@ -211,8 +211,11 @@ public sealed class Vault
         }
     }
 
-    /// <summary>Adds many logins at once (imports). Returns how many were added and how many updated an existing one.</summary>
-    public (int Added, int Updated) Merge(IEnumerable<(string Url, string Username, string Password, string Note)> logins)
+    /// <summary>
+    /// Adds many logins at once (imports). Returns how many were added and how many updated an existing one.
+    /// <paramref name="keepExisting"/>: a login that's here already stays as it is (for sources older than the vault).
+    /// </summary>
+    public (int Added, int Updated) Merge(IEnumerable<(string Url, string Username, string Password, string Note)> logins, bool keepExisting = false)
     {
         lock (_gate)
         {
@@ -225,7 +228,7 @@ public sealed class Vault
                 var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == user);
                 if (i >= 0)
                 {
-                    if (_body.Logins[i].Password == pass) continue;
+                    if (keepExisting || _body.Logins[i].Password == pass) continue;
                     _body.Logins[i] = _body.Logins[i] with { Password = pass, Updated = now };
                     updated++;
                 }
@@ -275,7 +278,7 @@ public sealed class Vault
     }
 
     /// <summary>Same site for saving purposes: same host (www. or not), scheme and port.</summary>
-    private static bool SameSite(string a, string b) =>
+    internal static bool SameSite(string a, string b) =>
         Uri.TryCreate(a, UriKind.Absolute, out var x) && Uri.TryCreate(b, UriKind.Absolute, out var y)
         && x.Scheme == y.Scheme && SameHost(x.Host, y.Host) && (x.Port == y.Port || x.IsDefaultPort && y.IsDefaultPort);
 

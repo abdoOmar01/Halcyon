@@ -4,6 +4,22 @@ namespace Halcyon.Core.Tests;
 
 public class PrivacyTests
 {
+    [Theory]
+    [InlineData("https://example.com", true)]
+    [InlineData("https://192.168.1.1", true)]
+    [InlineData("http://localhost:8080", true)]
+    [InlineData("http://app.localhost", true)]
+    [InlineData("http://127.0.0.1", true)]
+    [InlineData("http://[::1]:3000", true)]
+    [InlineData("http://192.168.1.1", false)]
+    [InlineData("http://router.local", false)]
+    [InlineData("http://nas", false)]
+    [InlineData("http://example.com", false)]
+    [InlineData("http://localhost.example.com", false)]
+    [InlineData("http://127.0.0.1.example.com", false)]
+    [InlineData("not an address", false)]
+    public void OnlyHttpsAndThisPcAreProven(string url, bool proven) => Assert.Equal(proven, HttpsOnly.IsProven(url));
+
     private static readonly Func<string, bool> NoExceptions = _ => false;
 
     [Theory]

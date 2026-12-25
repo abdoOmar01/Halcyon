@@ -107,6 +107,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_isBrowser) VaultService.ClearCopied();
         _instance?.Dispose();
         AppServices.Shutdown();
         if (_restartAfterExit && Environment.ProcessPath is { } exe)

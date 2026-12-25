@@ -20,7 +20,8 @@ internal static class PageBridge
 
     public static async void Handle(BrowserTab tab, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (!InternalPages.IsInternal(e.Source) || tab.Core is not { } core) return;
+        if (!InternalPages.IsInternal(e.Source) || tab.Core is null) return;
+        var page = InternalPages.PageName(e.Source);
 
         JsonNode? msg;
         try { msg = JsonNode.Parse(e.WebMessageAsJson); }
@@ -31,17 +32,16 @@ internal static class PageBridge
 
         object? result;
         string? error = null;
-        try { result = await Dispatch(tab, InternalPages.PageName(e.Source), type, args); }
+        try { result = await Dispatch(tab, page, type, args); }
         catch (Exception ex) { result = null; error = ex.Message; }
 
-        if (tab.Core is null) return; // tab closed meanwhile
-        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, result, error }, Json));
+        tab.PostToPage(page, JsonSerializer.Serialize(new { id, result, error }, Json));
     }
 
     public static void Push(BrowserTab tab, string evt, object? data)
     {
-        if (tab.Core is { } core && tab.IsInternal)
-            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = evt, data }, Json));
+        if (tab.Core is { } core && InternalPages.PageName(core.Source) is { } page)
+            tab.PostToPage(page, JsonSerializer.Serialize(new { @event = evt, data }, Json));
     }
 
     private static string Str(JsonObject a, string key) => a[key]?.GetValue<string>() ?? "";
@@ -204,6 +204,7 @@ internal static class PageBridge
                 VaultService.CopySecret(Str(a, "what") == "username" ? l.Username : l.Password);
                 return true;
             }
+            case "vault.copyText": VaultService.CopySecret(Str(a, "text")); return true;
             case "vault.save":
             {
                 var v = OpenVault();
@@ -225,7 +226,7 @@ internal static class PageBridge
             case "vault.import":
             {
                 OpenVault();
-                var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Password files (*.csv)|*.csv|All files|*.*", Title = "Import passwords" };
+                var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Password files (*.csv)|*.csv|All files|*.*", Title = "Import passwords", InitialDirectory = YourData.Documents };
                 if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
                 var (entries, err) = PasswordCsv.Read(await File.ReadAllTextAsync(dlg.FileName));
                 if (err is not null) return new { error = err };
@@ -242,7 +243,7 @@ internal static class PageBridge
                 {
                     Filter = "Password file (*.csv)|*.csv", Title = "Export passwords",
                     FileName = $"Halcyon passwords {DateTime.Now:yyyy-MM-dd}.csv",
-                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    InitialDirectory = YourData.Documents,
                 };
                 if (dlg.ShowDialog(OwnerWindow(tab)) != true) return new { cancelled = true };
                 var logins = OpenVault().Logins.ToList(); // only now: the vault may have locked while the dialog was open
@@ -264,6 +265,12 @@ internal static class PageBridge
                 var (added, updated, unreadable, error) = VaultService.ImportFromEngine();
                 return new { added, updated, unreadable, error };
             }
+
+            case "vault.oldCopies":
+                return await VaultService.OldCopiesAsync() is { } copies
+                    ? new { count = copies.Count, missing = copies.Missing, unreadable = copies.Unreadable, canDelete = copies.CanDelete }
+                    : null;
+            case "vault.deleteOldCopies": OpenVault(); await VaultService.DeleteOldCopiesAsync(); return true;
 
             case "reader.get":
                 return new { url = tab.ReaderSourceUrl, article = tab.ReaderArticle };

@@ -115,6 +115,9 @@ public sealed class Settings
     /// <summary>The logins the engine saved before the vault existed have been brought over (done once).</summary>
     public bool EdgePasswordsImported { get; set; }
 
+    /// <summary>The question whether to delete the engine's old copies of them has been answered (it's asked once).</summary>
+    public bool EngineCopiesAsked { get; set; }
+
     /// <summary>The engine's own autofill of addresses and other form fields (kept in its profile; not exportable).</summary>
     public bool AddressAutofill { get; set; } = true;
     /// <summary>Load plain http:// sites over HTTPS, and warn before any that can't be.</summary>
