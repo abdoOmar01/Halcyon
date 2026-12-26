@@ -52,6 +52,19 @@ public sealed class Vault
     /// <summary>Is there a vault here? The copy from before the last save (.bak) counts too: <see cref="Unlock"/> brings it back.</summary>
     public static bool Exists(string path) => File.Exists(path) || File.Exists(path + ".bak");
 
+    /// <summary>Does this file start like a vault? (Whether the rest is whole only shows with the master password.)</summary>
+    public static bool LooksWhole(string path)
+    {
+        try
+        {
+            using var f = File.OpenRead(path);
+            var start = new byte[8];
+            return f.Length >= HeaderSize + 16 && f.ReadAtLeast(start, 8, throwOnEndOfStream: false) == 8
+                   && start.AsSpan(0, 4).SequenceEqual(Magic) && BitConverter.ToInt32(start, 4) is >= 10_000 and <= 50_000_000;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>The vault file is gone but the copy from before the last save is still there: put that back.</summary>
     private static void BringBackCopy(string path)
     {
@@ -133,6 +146,18 @@ public sealed class Vault
 
     private void ThrowIfLocked() { if (_locked) throw new VaultLockedException(); }
 
+    /// <summary>Makes a change that saves. If it can't be saved it's undone, so the next save doesn't write it after all.</summary>
+    private T Change<T>(Func<T> change)
+    {
+        lock (_gate)
+        {
+            ThrowIfLocked();
+            var before = new Body { Logins = [.. _body.Logins], NeverSave = [.. _body.NeverSave] };
+            try { return change(); }
+            catch { _body = before; throw; }
+        }
+    }
+
     // ---- Logins ------------------------------------------------------------------------------
 
     /// <summary>Logins that may be filled on a page at <paramref name="url"/> (see <see cref="Matches"/>), most recently used first.</summary>
@@ -148,113 +173,97 @@ public sealed class Vault
             : null;
 
     /// <summary>Saves a login: updates the password if this site and username are already saved, otherwise adds it.</summary>
-    public Login Upsert(string url, string username, string password, string note = "")
+    public Login Upsert(string url, string username, string password, string note = "") => Change(() =>
     {
-        lock (_gate)
+        var origin = OriginOf(url) ?? throw new ArgumentException("Only web addresses can have logins.", nameof(url));
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == username);
+        Login saved;
+        if (i >= 0)
         {
-            ThrowIfLocked();
-            var origin = OriginOf(url) ?? throw new ArgumentException("Only web addresses can have logins.", nameof(url));
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == username);
-            Login saved;
-            if (i >= 0)
-            {
-                var old = _body.Logins[i];
-                saved = old with { Password = password, Note = note.Length > 0 ? note : old.Note, Updated = now };
-                _body.Logins[i] = saved;
-            }
-            else
-            {
-                saved = new Login(Guid.NewGuid().ToString("N"), origin, username, password, note, now, now, 0);
-                _body.Logins.Add(saved);
-            }
-            _body.NeverSave.RemoveAll(o => SameSite(o, origin));
-            Save();
-            return saved;
+            var old = _body.Logins[i];
+            saved = old with { Password = password, Note = note.Length > 0 ? note : old.Note, Updated = now };
+            _body.Logins[i] = saved;
         }
-    }
+        else
+        {
+            saved = new Login(Guid.NewGuid().ToString("N"), origin, username, password, note, now, now, 0);
+            _body.Logins.Add(saved);
+        }
+        _body.NeverSave.RemoveAll(o => SameSite(o, origin));
+        Save();
+        return saved;
+    });
 
-    public bool Update(Login login)
+    public bool Update(Login login) => Change(() =>
     {
-        lock (_gate)
-        {
-            ThrowIfLocked();
-            var i = _body.Logins.FindIndex(l => l.Id == login.Id);
-            if (i < 0) return false;
-            var origin = OriginOf(login.Origin) ?? _body.Logins[i].Origin;
-            _body.Logins[i] = login with { Origin = origin, Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
-            Save();
-            return true;
-        }
-    }
+        var i = _body.Logins.FindIndex(l => l.Id == login.Id);
+        if (i < 0) return false;
+        var origin = OriginOf(login.Origin) ?? _body.Logins[i].Origin;
+        _body.Logins[i] = login with { Origin = origin, Updated = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        Save();
+        return true;
+    });
 
-    public bool Remove(string id)
+    public bool Remove(string id) => Change(() =>
     {
-        lock (_gate)
-        {
-            ThrowIfLocked();
-            if (_body.Logins.RemoveAll(l => l.Id == id) == 0) return false;
-            Save();
-            return true;
-        }
-    }
+        if (_body.Logins.RemoveAll(l => l.Id == id) == 0) return false;
+        Save();
+        return true;
+    });
 
     public void MarkUsed(string id)
     {
-        lock (_gate)
+        Change(() =>
         {
-            ThrowIfLocked();
             var i = _body.Logins.FindIndex(l => l.Id == id);
-            if (i < 0) return;
+            if (i < 0) return false;
             _body.Logins[i] = _body.Logins[i] with { LastUsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
             Save();
-        }
+            return true;
+        });
     }
 
     /// <summary>
     /// Adds many logins at once (imports). Returns how many were added and how many updated an existing one.
     /// <paramref name="keepExisting"/>: a login that's here already stays as it is (for sources older than the vault).
     /// </summary>
-    public (int Added, int Updated) Merge(IEnumerable<(string Url, string Username, string Password, string Note)> logins, bool keepExisting = false)
+    public (int Added, int Updated) Merge(IEnumerable<(string Url, string Username, string Password, string Note)> logins, bool keepExisting = false) => Change(() =>
     {
-        lock (_gate)
+        int added = 0, updated = 0;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var (url, user, pass, note) in logins)
         {
-            ThrowIfLocked();
-            int added = 0, updated = 0;
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            foreach (var (url, user, pass, note) in logins)
+            if (OriginOf(url) is not { } origin || pass.Length == 0) continue;
+            var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == user);
+            if (i >= 0)
             {
-                if (OriginOf(url) is not { } origin || pass.Length == 0) continue;
-                var i = _body.Logins.FindIndex(l => SameSite(l.Origin, origin) && l.Username == user);
-                if (i >= 0)
-                {
-                    if (keepExisting || _body.Logins[i].Password == pass) continue;
-                    _body.Logins[i] = _body.Logins[i] with { Password = pass, Updated = now };
-                    updated++;
-                }
-                else
-                {
-                    _body.Logins.Add(new Login(Guid.NewGuid().ToString("N"), origin, user, pass, note, now, now, 0));
-                    added++;
-                }
+                if (keepExisting || _body.Logins[i].Password == pass) continue;
+                _body.Logins[i] = _body.Logins[i] with { Password = pass, Updated = now };
+                updated++;
             }
-            if (added + updated > 0) Save();
-            return (added, updated);
+            else
+            {
+                _body.Logins.Add(new Login(Guid.NewGuid().ToString("N"), origin, user, pass, note, now, now, 0));
+                added++;
+            }
         }
-    }
+        if (added + updated > 0) Save();
+        return (added, updated);
+    });
 
     public bool IsNeverSave(string url) => OriginOf(url) is { } o && _body.NeverSave.Any(n => SameSite(n, o));
 
     public void SetNeverSave(string url, bool never)
     {
-        lock (_gate)
+        Change(() =>
         {
-            ThrowIfLocked();
-            if (OriginOf(url) is not { } origin) return;
+            if (OriginOf(url) is not { } origin) return false;
             _body.NeverSave.RemoveAll(n => SameSite(n, origin));
             if (never) _body.NeverSave.Add(origin);
             Save();
-        }
+            return true;
+        });
     }
 
     // ---- Origins -----------------------------------------------------------------------------

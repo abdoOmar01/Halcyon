@@ -406,6 +406,56 @@ public sealed class YourDataTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)] // Halcyon is used, then the restore carries on...
+    [InlineData(true)]  // ...or a restore is picked again (which then works after a first try with a bad file)
+    public void AfterARestoreWasCutOffNothingKeptIsLost(bool pickedAgain)
+    {
+        var root = Path.Combine(_dir, "root5");
+        Directory.CreateDirectory(root);
+        string[] names = ["settings.json", "halcyon.db", "vault.hcv"];
+        string At(string n) => Path.Combine(root, n);
+        string Kept(string n) => File.ReadAllText(Path.Combine(Backup.KeptDir(root), n));
+        void Write(string who) { foreach (var n in names) File.WriteAllText(At(n), n == "halcyon.db" ? "SQLite format 3\0" + who : $"\"{who}\""); }
+        Write("backup");
+        var zip = Path.Combine(_dir, "used" + Backup.Extension);
+        Backup.Create(zip, names.ToDictionary(n => n, At), "x");
+        Write("mine");
+        File.WriteAllText(At("halcyon.db-wal"), "my log");
+
+        // It stops at the vault, which something has open; the settings and database are swapped already.
+        Backup.Stage(zip, root);
+        using (new FileStream(At("vault.hcv"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => Backup.ApplyPending(root));
+        File.WriteAllText(At("vault.hcv"), "\"mine, newer\"");
+        File.WriteAllText(At("settings.json"), "\"used since\"");
+
+        if (pickedAgain)
+        {
+            var bad = Path.Combine(_dir, "bad" + Backup.Extension);
+            File.WriteAllText(bad, "not a zip");
+            Assert.Throws<InvalidDataException>(() => Backup.Stage(bad, root));
+            Assert.False(Backup.ApplyPending(root));
+            Backup.Stage(zip, root);
+        }
+        Assert.True(Backup.ApplyPending(root));
+
+        Assert.Equal("\"mine\"", Kept("settings.json"));
+        Assert.EndsWith("mine", Kept("halcyon.db"));
+        Assert.Equal("my log", Kept("halcyon.db-wal"));
+        Assert.Equal("\"mine, newer\"", Kept("vault.hcv"));
+        if (pickedAgain) Assert.Equal("\"used since\"", Kept("settings.json.2"));
+        Assert.Equal("\"backup\"", File.ReadAllText(At("vault.hcv")));
+        Assert.False(File.Exists(At("halcyon.db-wal")));
+
+        // Finished, so the next restore starts with an empty folder again.
+        Backup.Stage(zip, root);
+        Assert.True(Backup.ApplyPending(root));
+        Assert.Equal(pickedAgain ? "\"backup\"" : "\"used since\"", Kept("settings.json")); // what the last restore replaced
+        Assert.False(File.Exists(Path.Combine(Backup.KeptDir(root), "settings.json.2")));
+        Assert.False(File.Exists(Path.Combine(Backup.KeptDir(root), "unfinished")));
+    }
+
+    [Theory]
     [InlineData("settings.json", false)] // stopped before the first file...
     [InlineData("settings.json", true)]  // ...with the first file moved away and nothing in its place yet...
     [InlineData("vault.hcv", false)]     // ...between the two files...

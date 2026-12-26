@@ -30,6 +30,11 @@ internal static class PageBridge
         var type = msg?["type"]?.GetValue<string>() ?? "";
         var args = msg?["args"] as JsonObject ?? [];
 
+        // The engine tells pages nothing while one of its events is being handled, and a file dialog would keep this one going:
+        // the Passwords page couldn't clear itself if the vault locked meanwhile.
+        await System.Windows.Threading.Dispatcher.Yield();
+        if (tab.Core is null) return;
+
         object? result;
         string? error = null;
         try { result = await Dispatch(tab, page, type, args); }

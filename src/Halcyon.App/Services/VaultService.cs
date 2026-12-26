@@ -65,11 +65,14 @@ internal static class VaultService
     public static async Task<bool> UnlockAsync(string password)
     {
         if (_vault is not null) return true;
+        WatchWindows();
+        var locks = _windowsLocks;
         var path = FilePath;
         Vault? vault;
         try { vault = await Task.Run(() => Vault.Unlock(path, password)); }
         catch (Exception e) when (IsFileProblem(e)) { throw new InvalidOperationException(Explain(e), e); }
         if (vault is null) return false;
+        if (locks != _windowsLocks) { vault.Lock(); throw new VaultLockedException(); } // checking takes a moment: don't open behind the lock screen
         if (_vault is not null) { vault.Lock(); return true; } // unlocked meanwhile, in another window
         Opened(vault);
         return true;
@@ -87,8 +90,11 @@ internal static class VaultService
     /// <summary>Creates the vault, then brings over what the engine saved before (once).</summary>
     public static async Task<(int Added, int Unreadable)> CreateAsync(string password)
     {
+        WatchWindows();
+        var locks = _windowsLocks;
         var path = FilePath;
         var vault = await Task.Run(() => Vault.Create(path, password));
+        if (locks != _windowsLocks) { vault.Lock(); throw new VaultLockedException(); } // it's there, but locked
         Opened(vault);
         if (AppServices.Settings.Current.EdgePasswordsImported) return (0, 0);
         var r = ImportFromEngine();
@@ -106,7 +112,10 @@ internal static class VaultService
     private static bool IsFileProblem(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException;
 
     private static string Explain(Exception e) => e is InvalidDataException or JsonException
-        ? "The password file (vault.hcv) is damaged. The copy from before its last change is next to it in Halcyon's data folder, as vault.hcv.bak: keep a copy of that one."
+        ? "The password file (vault.hcv) is damaged. " + (Vault.LooksWhole(FilePath + ".bak")
+            ? "The copy from before its last change is next to it in Halcyon's data folder, as vault.hcv.bak: keep a copy of that one."
+            : "The copy next to it in Halcyon's data folder (vault.hcv.bak) is missing or damaged too. A backup of Halcyon may still have your passwords. " +
+              "To start over with an empty vault, move both files out of that folder.")
         : $"The password file couldn't be used: {e.Message}";
 
     /// <summary>Remembers that a login was just used. Only for sorting, so a file that can't be written right now doesn't matter.</summary>
@@ -121,7 +130,27 @@ internal static class VaultService
     {
         if (Application.Current?.Dispatcher is not { } ui) return;
         if (!ui.CheckAccess()) { ui.BeginInvoke(LockWithWindows); return; }
-        if (AppServices.Settings.Current.VaultLockWithWindows) Lock();
+        if (!AppServices.Settings.Current.VaultLockWithWindows) return;
+        _windowsLocks++;
+        if (_vault is not null) Lock();
+        else StateChanged?.Invoke(); // a master password may be typed on the Passwords page
+    }
+
+    /// <summary>How often Windows has locked, to notice it happening while a master password is being checked.</summary>
+    private static int _windowsLocks;
+    private static bool _watching;
+
+    /// <summary>From before the first unlock, so Windows locking in the middle of that one counts too.</summary>
+    private static void WatchWindows()
+    {
+        if (_watching) return;
+        _watching = true;
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
+        {
+            if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionLogoff
+                or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect or Microsoft.Win32.SessionSwitchReason.RemoteDisconnect) LockWithWindows();
+        };
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockWithWindows(); };
     }
 
     public static void Lock()
@@ -145,12 +174,6 @@ internal static class VaultService
                 if (minutes > 0 && _vault is not null && DateTime.UtcNow - _lastUse > TimeSpan.FromMinutes(minutes)) Lock();
             };
             _lockTimer.Start();
-            Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
-            {
-                if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.SessionLogoff
-                    or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect or Microsoft.Win32.SessionSwitchReason.RemoteDisconnect) LockWithWindows();
-            };
-            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockWithWindows(); };
         }
         StateChanged?.Invoke();
         // After what opened it: a new vault is about to get the old store's logins.
@@ -165,6 +188,7 @@ internal static class VaultService
     public static bool EnsureUnlocked(Window? owner)
     {
         if (_vault is not null) { Touch(); return true; }
+        WatchWindows();
         return Exists ? AskToUnlock(owner) : AskToCreate(owner);
     }
 
@@ -172,6 +196,7 @@ internal static class VaultService
     {
         var path = FilePath;
         Vault? opened = null;
+        var locks = 0;
         var r = AeroDialog.Show(owner, new AeroDialogOptions
         {
             Heading = "Unlock your passwords",
@@ -181,11 +206,13 @@ internal static class VaultService
             PasswordOnly = "Master password",
             Validate = res =>
             {
+                locks = _windowsLocks;
                 try { return (opened = Vault.Unlock(path, res.Password)) is null ? "That isn't the master password." : null; }
                 catch (Exception e) when (IsFileProblem(e)) { return Explain(e); }
             },
         });
         if (!r.Ok || opened is null) return false;
+        if (locks != _windowsLocks) { opened.Lock(); return false; }
         Opened(opened);
         return true;
     }
@@ -508,30 +535,39 @@ internal static class VaultService
 
     /// <summary>
     /// Finds the login fields: { u, pw }. Strict is for filling by itself: only fields a person can see, and only in forms that
-    /// send to this same site. (Form members are read through the prototype: a field named "elements" would hide them.)
+    /// send to this same site. (Members of forms and of the document are read through the prototype: a field named "elements"
+    /// or "parentElement", or a form named "baseURI", would hide them.)
     /// </summary>
     private const string PickScript = """
+        const own = (proto, name, el) => Object.getOwnPropertyDescriptor(proto, name).get.call(el);
+        const all = (selector) => [...Document.prototype.querySelectorAll.call(document, selector)];
         const vis = (el) => el.getClientRects().length > 0;
         const seen = (el) => {
           const r = el.getBoundingClientRect();
-          if (r.width < 8 || r.height < 8 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
+          if (r.width < 8 || r.height < 8 || r.right <= 0 || r.left >= innerWidth || r.bottom + scrollY <= 0) return false;
           if (getComputedStyle(el).visibility !== 'visible') return false;
           let opacity = 1;
-          for (let e = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+          for (let e = el; e; e = own(Node.prototype, 'parentElement', e)) {
+            const style = getComputedStyle(e);
+            opacity *= Number(style.opacity);
+            for (const [, part] of style.filter.matchAll(/opacity\(([\d.]+)\)/g)) opacity *= Number(part);
+          }
           return opacity >= 0.1;
         };
         const bare = (host) => host.replace(/^www\./, '');
         const attr = (el, name) => Element.prototype.getAttribute.call(el, name);
-        const elementsOf = (form) => [...Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements').get.call(form)];
-        const goesElsewhere = (form) => [attr(form, 'action'), ...elementsOf(form).map((e) => attr(e, 'formaction'))].some((a) => {
+        const elementsOf = (form) => [...own(HTMLFormElement.prototype, 'elements', form)];
+        // A form's "elements" leaves its image buttons out.
+        const senders = (form) => [...elementsOf(form), ...all('input[type=image]').filter((i) => i.form === form)];
+        const goesElsewhere = (form) => [attr(form, 'action'), ...senders(form).map((e) => attr(e, 'formaction'))].some((a) => {
           if (!a) return false;
           let to;
-          try { to = new URL(a, document.baseURI); } catch { return false; }
+          try { to = new URL(a, own(Node.prototype, 'baseURI', document)); } catch { return true; }
           if (!/^https?:$/.test(to.protocol)) return false;
           return bare(to.host) !== bare(location.host) || location.protocol === 'https:' && to.protocol === 'http:';
         });
         const textish = (i) => /^(text|email|tel|)$/i.test(attr(i, 'type') || '');
-        const usable = (strict) => [...document.querySelectorAll('input')].filter((i) => vis(i) && !i.disabled && !i.readOnly
+        const usable = (strict) => all('input').filter((i) => vis(i) && !i.disabled && !i.readOnly
           && (!strict || seen(i) && !(i.form && goesElsewhere(i.form))));
         const pick = (strict) => {
           const inputs = usable(strict);
@@ -567,14 +603,19 @@ internal static class VaultService
               {{OnlyOnOrigin}}
               {{PickScript}}
               return new Promise((done) => {
+                // Tab counts if it was also pressed here: letting go of Ctrl+Tab, coming from another tab, isn't tabbing into a field.
+                let tab = false;
+                const press = (e) => { if (e.isTrusted) tab = e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey; };
                 const check = (e) => {
-                  if (!e.isTrusted || e.type === 'keyup' && e.key !== 'Tab') return;
+                  if (!e.isTrusted || e.type === 'keyup' && !(e.key === 'Tab' && tab)) return;
                   const { u, pw } = pick(true);
                   if (e.target !== u && e.target !== pw) return;
+                  removeEventListener('keydown', press, true);
                   removeEventListener('click', check, true);
                   removeEventListener('keyup', check, true);
                   done(1);
                 };
+                addEventListener('keydown', press, true);
                 addEventListener('click', check, true);
                 addEventListener('keyup', check, true);
               });

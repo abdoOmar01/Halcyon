@@ -20,7 +20,12 @@ public static class Backup
 {
     public const string Extension = ".halcyon-backup";
     private const string ManifestName = "manifest.json";
-    /// <summary>In the pending folder once files are being swapped: if that's cut off, the next start carries on.</summary>
+    /// <summary>
+    /// In the "before-restore" folder while files are being swapped. If that's cut off, what's kept there may be the only copy, so
+    /// it stays until a restore has finished, whichever backup that one is from.
+    /// </summary>
+    private const string UnfinishedName = "unfinished";
+    /// <summary>What 0.3.2 used for that, in the pending folder.</summary>
     private const string StartedName = "started";
     private const int FormatVersion = 1;
     private const long MaxEntryBytes = 4L << 30;
@@ -153,24 +158,29 @@ public static class Backup
         var kept = KeptDir(root);
         // Only a restore that's just beginning clears what an earlier one kept. One that was cut off has already moved some of
         // the current files there, and they're the only copies.
-        var started = Path.Combine(pending, StartedName);
-        if (!File.Exists(started))
-        {
-            if (Directory.Exists(kept)) Directory.Delete(kept, recursive: true);
-            File.WriteAllBytes(started, []);
-        }
+        var unfinished = Path.Combine(kept, UnfinishedName);
+        if (!File.Exists(unfinished) && !File.Exists(Path.Combine(pending, StartedName)) && Directory.Exists(kept))
+            Directory.Delete(kept, recursive: true);
         Directory.CreateDirectory(kept);
+        File.WriteAllBytes(unfinished, []);
         foreach (var name in manifest.Files.Where(KnownFiles.Contains))
         {
             var from = Path.Combine(pending, name);
             if (!File.Exists(from)) continue;
             var target = Path.Combine(root, name);
             // The database's write-ahead log belongs with the old database, not the restored one.
-            foreach (var suffix in name == "halcyon.db" ? new[] { "", "-wal", "-shm" } : [""])
-                if (File.Exists(target + suffix)) File.Move(target + suffix, Path.Combine(kept, name + suffix), overwrite: true);
+            var suffixes = name == "halcyon.db" ? new[] { "", "-wal", "-shm" } : [""];
+            // Nothing kept is ever overwritten: if Halcyon was used after a restore was cut off, there are newer files to keep too
+            // ("vault.hcv.2"). Without its database, a log is what the cut-off restore still had to move.
+            var place = Path.Combine(kept, name);
+            bool Taken(string x) => File.Exists(place + x) && (File.Exists(target) || File.Exists(target + x));
+            for (var n = 2; suffixes.Any(Taken); n++) place = Path.Combine(kept, $"{name}.{n}");
+            foreach (var suffix in suffixes)
+                if (File.Exists(target + suffix)) File.Move(target + suffix, place + suffix, overwrite: false);
             File.Move(from, target);
         }
         Directory.Delete(pending, recursive: true);
+        File.Delete(unfinished);
         return true;
     }
 }

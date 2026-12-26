@@ -235,6 +235,42 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void AChangeThatCouldntBeSavedIsUndone()
+    {
+        var v = NewVault();
+        var a = v.Upsert("https://a.example", "u", "p");
+        using (new FileStream(VaultPath + ".tmp", FileMode.Create, FileAccess.ReadWrite, FileShare.None)) // saving fails
+        {
+            Assert.ThrowsAny<IOException>(() => v.Upsert("https://b.example", "u", "never saved"));
+            Assert.ThrowsAny<IOException>(() => v.Upsert("https://a.example", "u", "never saved"));
+            Assert.ThrowsAny<IOException>(() => v.Update(a with { Password = "never saved" }));
+            Assert.ThrowsAny<IOException>(() => v.Remove(a.Id));
+            Assert.ThrowsAny<IOException>(() => v.Merge([("https://c.example", "u", "never saved", "")]));
+            Assert.ThrowsAny<IOException>(() => v.SetNeverSave("https://d.example", true));
+            Assert.ThrowsAny<IOException>(() => v.MarkUsed(a.Id));
+        }
+        Assert.Equal(a, Assert.Single(v.Logins));
+        v.SetNeverSave("https://e.example", true); // the next save writes only its own change
+        var again = Vault.Unlock(VaultPath, "correct horse")!;
+        Assert.Equal(a, Assert.Single(again.Logins));
+        Assert.Equal("https://e.example", Assert.Single(again.NeverSave));
+    }
+
+    [Fact]
+    public void ADamagedFileDoesntLookWhole()
+    {
+        var v = NewVault();
+        Assert.True(Vault.LooksWhole(VaultPath));
+        Assert.False(Vault.LooksWhole(VaultPath + ".bak")); // none yet
+        v.Upsert("https://a.example", "u", "p");
+        Assert.True(Vault.LooksWhole(VaultPath + ".bak"));
+        File.WriteAllBytes(VaultPath + ".bak", new byte[200]);
+        Assert.False(Vault.LooksWhole(VaultPath + ".bak"));
+        File.WriteAllBytes(VaultPath + ".bak", "HCV1"u8.ToArray());
+        Assert.False(Vault.LooksWhole(VaultPath + ".bak"));
+    }
+
+    [Fact]
     public void AfterAPasswordChangeTheOldOneOpensNoCopy()
     {
         var v = NewVault();
