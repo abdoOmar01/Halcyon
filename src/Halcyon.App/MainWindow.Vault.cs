@@ -32,6 +32,25 @@ public partial class MainWindow
         System.ComponentModel.DependencyPropertyDescriptor
             .FromProperty(System.Windows.Controls.Primitives.Popup.IsOpenProperty, typeof(System.Windows.Controls.Primitives.Popup))
             .AddValueChanged(VaultPopup, (_, _) => { if (!VaultPopup.IsOpen) _vaultClosedAt = DateTime.UtcNow; });
+        VaultPopup.Closed += (_, _) => { if (!VaultPopup.IsOpen) EmptyVaultPanel(); }; // once it has faded out
+    }
+
+    /// <summary>A closed panel holds on to nothing: the vault may lock before it's opened again.</summary>
+    private void EmptyVaultPanel()
+    {
+        VaultList.ItemsSource = null;
+        VaultShowPass.IsChecked = false;
+        VaultUser.Text = VaultPass.Text = "";
+    }
+
+    /// <summary>
+    /// The vault or Windows locked: drops the logins waiting to be saved. Not a password Halcyon made, which nobody else may know
+    /// yet: losing it could shut the user out of a new account.
+    /// </summary>
+    internal void ForgetOffers()
+    {
+        foreach (var tab in _vm.Tabs)
+            if (tab.PendingLogin is { Generated: false }) tab.PendingLogin = null;
     }
 
     private void OnLoginOffered(BrowserTab tab, bool open)
@@ -179,7 +198,7 @@ public partial class MainWindow
         var password = PasswordGenerator.Generate();
         if (await VaultService.FillGeneratedAsync(tab, password) && Vault.OriginOf(core.Source) is { } origin)
             // Waiting to be saved from now on, so it can't be lost; signing up updates it with the username.
-            tab.PendingLogin = new LoginOffer(origin, "", password, false);
+            tab.PendingLogin = new LoginOffer(origin, "", password, IsUpdate: false, Generated: true);
     }
 
     private void VaultManage_Click(object sender, RoutedEventArgs e)

@@ -240,13 +240,19 @@ internal sealed partial class BrowserTab : ObservableObject
         _leaving = null;
         _held.Clear();
         core.NavigationStarting += OnNavigationStarting;
-        core.NavigationStarting += (_, e) => { if (!e.Cancel) _leaving = e.NavigationId; }; // after the one above, which may cancel it
+        core.NavigationStarting += (_, e) => // after the one above, which may cancel it
+        {
+            if (e.Cancel) return;
+            _leaving = e.NavigationId;
+            AllowDevTools(e.Uri);
+        };
         // Halcyon's pages are never shown inside a frame, so no website can frame one to trick you into clicking it.
         core.FrameNavigationStarting += (_, e) => { if (InternalPages.IsInternal(e.Uri)) e.Cancel = true; };
         core.NavigationCompleted += OnNavigationCompleted;
         core.ContentLoading += (_, e) =>
         {
             if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
+            AllowDevTools(core.Source);
             OnContentLoading(e);
         };
         core.SourceChanged += (_, _) => UpdateFromSource();
@@ -295,9 +301,16 @@ internal sealed partial class BrowserTab : ObservableObject
         if (InternalPages.PageName(core.Source) == page) core.PostWebMessageAsJson(json);
     }
 
+    /// <summary>Not on the Passwords page: with the vault open, their console could read every password at once.</summary>
+    private void AllowDevTools(string url)
+    {
+        if (Core is { } core) core.Settings.AreDevToolsEnabled = InternalPages.PageName(url) != "passwords";
+    }
+
     private void StayedOnPage()
     {
         _leaving = null;
+        if (Core is { } core) AllowDevTools(core.Source);
         var held = _held.ToList();
         _held.Clear();
         foreach (var (page, json) in held) PostToPage(page, json);
@@ -478,7 +491,7 @@ internal sealed partial class BrowserTab : ObservableObject
             HasLoginForm = false;
             HasNewPasswordField = false;
             AutoFillDone = false;
-            if (PendingLogin is { } offer && DateTime.UtcNow - offer.At > TimeSpan.FromMinutes(5)) PendingLogin = null;
+            if (PendingLogin is { Generated: false } offer && DateTime.UtcNow - offer.At > TimeSpan.FromMinutes(5)) PendingLogin = null;
         }
         IsReaderable = false;
         IsLoading = true;

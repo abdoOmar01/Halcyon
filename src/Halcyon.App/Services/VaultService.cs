@@ -12,7 +12,8 @@ using Halcyon.Core;
 namespace Halcyon.App.Services;
 
 /// <summary>A login a page just submitted, waiting for the user to save it (or not).</summary>
-internal sealed record LoginOffer(string Origin, string Username, string Password, bool IsUpdate)
+/// <param name="Generated">Halcyon made the password ("Use a strong password"), so until it's saved this may be the only copy.</param>
+internal sealed record LoginOffer(string Origin, string Username, string Password, bool IsUpdate, bool Generated = false)
 {
     public DateTime At { get; } = DateTime.UtcNow;
     public string Host => Uri.TryCreate(Origin, UriKind.Absolute, out var u) ? u.Host : Origin;
@@ -132,8 +133,9 @@ internal static class VaultService
         if (!ui.CheckAccess()) { ui.BeginInvoke(LockWithWindows); return; }
         if (!AppServices.Settings.Current.VaultLockWithWindows) return;
         _windowsLocks++;
-        if (_vault is not null) Lock();
-        else StateChanged?.Invoke(); // a master password may be typed on the Passwords page
+        if (_vault is not null) { Lock(); return; }
+        ForgetOffers();
+        StateChanged?.Invoke(); // a master password may be typed on the Passwords page
     }
 
     /// <summary>How often Windows has locked, to notice it happening while a master password is being checked.</summary>
@@ -158,7 +160,13 @@ internal static class VaultService
         if (_vault is null) return;
         _vault.Lock();
         _vault = null;
+        ForgetOffers();
         StateChanged?.Invoke();
+    }
+
+    private static void ForgetOffers()
+    {
+        foreach (var window in WindowManager.Windows) window.ForgetOffers();
     }
 
     private static void Opened(Vault vault)
@@ -489,7 +497,9 @@ internal static class VaultService
             isUpdate = saved is not null;
         }
         if (tab.PendingLogin is { } p && p.Origin == origin && p.Username == username && p.Password == password) return;
-        tab.PendingLogin = new LoginOffer(origin, username, password, isUpdate);
+        // Signing up sends the password Halcyon made, now with the username.
+        var generated = tab.PendingLogin is { Generated: true } made && made.Origin == origin && made.Password == password;
+        tab.PendingLogin = new LoginOffer(origin, username, password, isUpdate, generated);
         // While locked, just light up the key button rather than pop up at every sign-in.
         LoginOffered?.Invoke(tab, _vault is not null || !Exists);
     }
@@ -552,7 +562,7 @@ internal static class VaultService
             opacity *= Number(style.opacity);
             for (const [, part] of style.filter.matchAll(/opacity\(([\d.]+)\)/g)) opacity *= Number(part);
           }
-          return opacity >= 0.1;
+          return opacity >= 0.5;
         };
         const bare = (host) => host.replace(/^www\./, '');
         const attr = (el, name) => Element.prototype.getAttribute.call(el, name);
@@ -588,7 +598,8 @@ internal static class VaultService
 
     /// <summary>
     /// Fills a login by itself, once the user clicks or tabs into a login field of the page. Until then the page gets nothing,
-    /// so a script that got into a page can't collect the password just because the page was opened.
+    /// so a script that got into a page can't collect the password just because the page was opened. It can still disguise a field
+    /// and wait for a click on it (say, under a picture that lets clicks through): no check here can rule that out.
     /// </summary>
     private static async Task TryAutoFillAsync(BrowserTab tab)
     {
@@ -606,10 +617,15 @@ internal static class VaultService
                 // Tab counts if it was also pressed here: letting go of Ctrl+Tab, coming from another tab, isn't tabbing into a field.
                 let tab = false;
                 const press = (e) => { if (e.isTrusted) tab = e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey; };
+                // Clicking a label clicks its field too, and a page can stretch a label over everything: the click has to be in the field's box.
+                const inside = (e) => {
+                  const r = e.target.getBoundingClientRect();
+                  return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+                };
                 const check = (e) => {
                   if (!e.isTrusted || e.type === 'keyup' && !(e.key === 'Tab' && tab)) return;
                   const { u, pw } = pick(true);
-                  if (e.target !== u && e.target !== pw) return;
+                  if (e.target !== u && e.target !== pw || e.type === 'click' && !inside(e)) return;
                   removeEventListener('keydown', press, true);
                   removeEventListener('click', check, true);
                   removeEventListener('keyup', check, true);

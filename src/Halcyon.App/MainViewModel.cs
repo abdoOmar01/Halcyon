@@ -396,7 +396,11 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     /// <summary>Plain command (not a routed one) so it works from menus whatever has keyboard focus.</summary>
     [RelayCommand] private void Find() => FindRequested?.Invoke();
 
-    [RelayCommand] private void DevTools() => SelectedTab?.Core?.OpenDevToolsWindow();
+    [RelayCommand]
+    private void DevTools()
+    {
+        if (SelectedTab?.Core is { Settings.AreDevToolsEnabled: true } core) core.OpenDevToolsWindow(); // off on the Passwords page
+    }
     [RelayCommand] private void Print() => SelectedTab?.Core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
 
     [RelayCommand]
