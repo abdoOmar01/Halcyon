@@ -1,0 +1,32 @@
+<Window x:Class="Halcyon.App.Controls.DragCard"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Halcyon.App.Controls"
+        Title="Halcyon" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" Focusable="False" IsHitTestVisible="False"
+        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual" FontFamily="Segoe UI" FontSize="12.5"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+    <Window.Resources>
+        <c:BoolToVisibilityConverter x:Key="Vis"/>
+    </Window.Resources>
+    <!-- The same glass card as in the Tab Overview, smaller: room around it is for the shadow -->
+    <Border Margin="14" Width="236" CornerRadius="12" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}"
+            BorderThickness="1" Padding="6" Opacity="0.95">
+        <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.35"/></Border.Effect>
+        <StackPanel>
+            <Border Height="130" CornerRadius="8" Background="{DynamicResource ToolbarBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1">
+                <Border CornerRadius="7">
+                    <Border.Background><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill" AlignmentY="Top"/></Border.Background>
+                </Border>
+            </Border>
+            <DockPanel Margin="4,7,4,3">
+                <Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,7,0" Source="{Binding Favicon}"
+                       Visibility="{Binding Favicon, Converter={StaticResource Vis}}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border x:Name="Refusal" Visibility="Collapsed" CornerRadius="6" Background="{StaticResource CaptionCloseBrush}" Margin="2,4,2,1" Padding="8,4">
+                <TextBlock x:Name="RefusalText" Foreground="White" TextWrapping="Wrap"/>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

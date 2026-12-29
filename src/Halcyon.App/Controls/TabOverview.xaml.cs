@@ -50,7 +50,7 @@ public partial class TabOverview : UserControl
     private TabDragReorder? _drag;
 
     /// <summary>Set by the window: moves a tab in the list (drag a card to reorder).</summary>
-    internal Func<BrowserTab, int, bool> MoveTab { set => _drag = new TabDragReorder(Cards, value, horizontalOnly: false) { CanDrag = () => !IsSearching }; }
+    internal Func<BrowserTab, int, bool> MoveTab { set => _drag = new TabDragReorder(Cards, value, horizontalOnly: false) { CanDrag = () => !IsSearching, Out = new TabDragOut(this) }; }
 
     public TabOverview()
     {

@@ -20,6 +20,7 @@
                 <Border.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Duplicate" Command="{Binding Data.DuplicateTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconDuplicate}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                        <MenuItem Header="Move to new window" Command="{Binding Data.MoveToNewWindowCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconWindow}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
                         <MenuItem Command="{Binding Data.TogglePinCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
                             <MenuItem.Style>
                                 <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">

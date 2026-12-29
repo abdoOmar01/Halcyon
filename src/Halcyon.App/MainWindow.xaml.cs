@@ -31,13 +31,13 @@ public partial class MainWindow : Window
     private static readonly Brush GoldStar = new LinearGradientBrush(
         Color.FromRgb(0xFF, 0xE8, 0x7A), Color.FromRgb(0xF2, 0xA9, 0x1E), 90);
 
-    public MainWindow(bool isPrivate = false, string? startupUrl = null, SessionWindow? restore = null)
+    internal MainWindow(bool isPrivate = false, string? startupUrl = null, SessionWindow? restore = null, BrowserTab? moving = null)
     {
         InitializeComponent();
         IsPrivate = isPrivate;
         _startupUrl = startupUrl;
         _restore = restore;
-        _vm = new MainViewModel(isPrivate) { AttachView = AttachViewAsync, DetachView = DetachView };
+        _vm = new MainViewModel(isPrivate) { AttachView = AttachViewAsync, DetachView = DetachView, ReleaseView = ReleaseView };
         DataContext = _vm;
         InitVault();
         if (isPrivate)
@@ -72,7 +72,8 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => { ApplyBackdrop(); UpdateWindowState(); };
         Loaded += (_, _) =>
         {
-            _vm.Start(_startupUrl, _restore);
+            if (moving is null) _vm.Start(_startupUrl, _restore);
+            else if (!WindowManager.MoveTab(moving, this, 0)) { Close(); return; } // closed in the meantime
             StartProgressAnimation();
         };
         StateChanged += (_, _) => { UpdateWindowState(); WindowManager.RequestSave(); };
@@ -98,7 +99,8 @@ public partial class MainWindow : Window
         Overview.NewTabChosen += () => { SoundFx.Play(Sound.SwishClose); CloseOverviewNow(); _vm.NewTabCommand.Execute(null); };
         Overview.CloseRequested += tab => _vm.CloseTabCommand.Execute(tab);
         Overview.MoveTab = _vm.MoveTab;
-        _ = new TabDragReorder(TabStrip, _vm.MoveTab, horizontalOnly: true); // drag tabs along the strip
+        // Drag tabs along the strip, or out of it.
+        _ = new TabDragReorder(TabStrip, _vm.MoveTab, horizontalOnly: true) { Out = new TabDragOut(TitleBar), Ended = FocusContent };
         Loaded += (_, _) => ApplyLayout();
     }
 
@@ -120,6 +122,8 @@ public partial class MainWindow : Window
 
     internal IReadOnlyList<BrowserTab> Tabs => _vm.Tabs;
     internal void CloseIfUnused(BrowserTab tab) => _vm.CloseIfUnused(tab);
+    internal void Release(BrowserTab tab) => _vm.Release(tab);
+    internal void Adopt(BrowserTab tab, int index) => _vm.Adopt(tab, index);
 
     /// <summary>Goes to one of this window's tabs, and brings the window to the front.</summary>
     internal void ShowTab(BrowserTab tab)
@@ -337,6 +341,7 @@ public partial class MainWindow : Window
             if (_spare is { } spare) { _spare = null; tab.UseView(spare.View, spare.Scripts); }
             else WebHost.Children.Add(tab.CreateView());
         }
+        else if (!WebHost.Children.Contains(tab.View)) WebHost.Children.Add(tab.View); // it comes from another window
         ShowSelected();
         await tab.InitializeAsync(navigate);
         if (tab == _vm.SelectedTab) FocusContent();
@@ -390,6 +395,12 @@ public partial class MainWindow : Window
         DropDownloadViews(all: true);
         if (_spare is { } spare) Discard(spare.View);
         _spare = null;
+    }
+
+    /// <summary>For another window: the engine's control follows the page there, without loading it again.</summary>
+    private void ReleaseView(BrowserTab tab)
+    {
+        if (tab.View is { } v) WebHost.Children.Remove(v);
     }
 
     private void DetachView(BrowserTab tab)

@@ -38,10 +38,12 @@ internal static class WindowManager
             Open(isPrivate: false, i == saved.Count - 1 ? startupUrl : null, saved[i]);
     }
 
-    public static MainWindow Open(bool isPrivate, string? url = null, SessionWindow? restore = null)
+    public static MainWindow Open(bool isPrivate, string? url = null, SessionWindow? restore = null) =>
+        Open(new MainWindow(isPrivate, url, restore), restore is null && _lastActive is { IsLoaded: true } from ? from : null);
+
+    private static MainWindow Open(MainWindow window, MainWindow? like)
     {
-        var window = new MainWindow(isPrivate, url, restore);
-        if (restore is null && _lastActive is { IsLoaded: true } from) PlaceLike(window, from);
+        if (like is not null) PlaceLike(window, like);
         Open_.Add(window);
         window.Activated += (_, _) => { if (!window.IsPrivate) _lastActive = window; };
         window.Closing += (_, e) =>
@@ -51,7 +53,7 @@ internal static class WindowManager
         };
         window.Closed += (_, _) => OnClosed(window);
         window.Show();
-        if (!isPrivate) RequestSave();
+        if (!window.IsPrivate) RequestSave();
         return window;
     }
 
@@ -101,6 +103,47 @@ internal static class WindowManager
         window.ShowTab(tab);
         if (tab != from) source.CloseIfUnused(from!);
         return true;
+    }
+
+    // ---- Moving a tab to another window ---------------------------------------------------------
+
+    /// <summary>Moves a tab, with its running page, to another window of the same kind (normal or private). False if it can't go there.</summary>
+    public static bool MoveTab(BrowserTab tab, MainWindow to, int index)
+    {
+        if (Open_.FirstOrDefault(w => w.Tabs.Contains(tab)) is not { } from || from == to || from.IsPrivate != to.IsPrivate
+            || !tab.CanChangeWindow || Closing.Contains(to) || !Open_.Contains(to)) return false;
+        from.Release(tab);
+        to.Adopt(tab, index);
+        if (to.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(to);
+        to.Activate();
+        if (from.Tabs.Count == 0) from.Close(); // only now: the last private window takes the private profile with it
+        return true;
+    }
+
+    /// <summary>Moves a tab to a window of its own. Not the only tab of a window: it has one already.</summary>
+    public static void MoveToNewWindow(BrowserTab tab)
+    {
+        if (Open_.FirstOrDefault(w => w.Tabs.Contains(tab)) is { Tabs.Count: > 1 } from && tab.CanChangeWindow)
+            Open(new MainWindow(from.IsPrivate, moving: tab), from);
+    }
+
+    /// <summary>The same for a tab dropped at a point on screen. A window's only tab takes its window there.</summary>
+    /// <param name="grab">Where on the tab the mouse holds it.</param>
+    public static bool MoveToNewWindow(BrowserTab tab, Point screen, Vector grab)
+    {
+        if (Open_.FirstOrDefault(w => w.Tabs.Contains(tab)) is not { } from || !tab.CanChangeWindow) return false;
+        if (from.Tabs.Count == 1) { from.PlaceUnder(screen, grab, from); return false; }
+        var window = new MainWindow(from.IsPrivate, moving: tab);
+        window.PlaceUnder(screen, grab, from);
+        Open(window, like: null);
+        return true;
+    }
+
+    /// <summary>The Halcyon window you'd click at this point; null if another app is on top there.</summary>
+    public static MainWindow? WindowAt(Point screen)
+    {
+        var hwnd = Interop.Desktop.WindowAt(screen);
+        return Open_.FirstOrDefault(w => new WindowInteropHelper(w).Handle == hwnd && !Closing.Contains(w));
     }
 
     // ---- Engine ----------------------------------------------------------------------------------

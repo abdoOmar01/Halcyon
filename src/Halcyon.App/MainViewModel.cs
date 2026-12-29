@@ -54,6 +54,8 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     /// <summary>Set by the window: puts the tab's WebView2 into the visual tree and initializes it.</summary>
     public Func<BrowserTab, bool, Task>? AttachView { get; set; }
     public Action<BrowserTab>? DetachView { get; set; }
+    /// <summary>Set by the window: takes the tab's WebView2 out of the visual tree, still running.</summary>
+    public Action<BrowserTab>? ReleaseView { get; set; }
     public event Action? FindRequested;
     public event Action? CloseWindowRequested;
     public event Action<bool>? FullScreenRequested;
@@ -84,7 +86,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         AppServices.AdBlock.Reloaded += ResetCosmetics;
         ThemeManager.Changed += _onThemeChanged;
         BrowserTab.PrivateZoomChanged += FollowZoom;
-        Tabs.CollectionChanged += (_, _) => SessionChanged?.Invoke();
+        Tabs.CollectionChanged += (_, _) => { SessionChanged?.Invoke(); MoveToNewWindowCommand.NotifyCanExecuteChanged(); };
         _suspendTimer.Tick += async (_, _) => await SuspendIdleTabsAsync();
         _suspendTimer.Start();
     }
@@ -103,7 +105,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         BrowserTab.PrivateZoomChanged -= FollowZoom;
         foreach (var t in Tabs.ToList())
         {
-            t.PropertyChanged -= OnTabPropertyChanged;
+            Unwatch(t);
             t.Close();
         }
     }
@@ -186,11 +188,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     private BrowserTab AddTab(BrowserTab tab, bool background, int index, bool create = true)
     {
         tab.Owner = this;
-        tab.NewWindowRequested += OnNewWindowRequested;
-        tab.CloseRequested += t => RemoveTab(t); // the page closed itself: no sound
-        tab.OnlyDownloaded += LeaveDownloadTab;
-        tab.FullScreenChanged += (t, full) => { if (t == SelectedTab) FullScreenRequested?.Invoke(full); };
-        tab.PropertyChanged += OnTabPropertyChanged;
+        Watch(tab);
         // Pinned tabs stay first: other tabs never land among them.
         index = tab.IsPinned ? Math.Min(index, PinnedCount) : Math.Max(index, PinnedCount);
         Tabs.Insert(Math.Clamp(index, 0, Tabs.Count), tab);
@@ -199,6 +197,56 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         if (!background) LeaveTabOverview();
         return tab;
     }
+
+    private void Watch(BrowserTab tab)
+    {
+        tab.NewWindowRequested += OnNewWindowRequested;
+        tab.CloseRequested += OnTabClosedItself;
+        tab.OnlyDownloaded += LeaveDownloadTab;
+        tab.FullScreenChanged += OnTabFullScreenChanged;
+        tab.PropertyChanged += OnTabPropertyChanged;
+    }
+
+    /// <summary>The tab is closing, or another window has it from now on.</summary>
+    private void Unwatch(BrowserTab tab)
+    {
+        tab.NewWindowRequested -= OnNewWindowRequested;
+        tab.CloseRequested -= OnTabClosedItself;
+        tab.OnlyDownloaded -= LeaveDownloadTab;
+        tab.FullScreenChanged -= OnTabFullScreenChanged;
+        tab.PropertyChanged -= OnTabPropertyChanged;
+    }
+
+    private void OnTabClosedItself(BrowserTab tab) => RemoveTab(tab); // no sound
+
+    private void OnTabFullScreenChanged(BrowserTab tab, bool full)
+    {
+        if (tab == SelectedTab) FullScreenRequested?.Invoke(full);
+    }
+
+    // ---- To another window (see WindowManager.MoveTab) ---------------------------------------
+
+    /// <summary>Lets go of a tab without closing it: its page keeps running, for <see cref="Adopt"/> in another window.</summary>
+    public void Release(BrowserTab tab)
+    {
+        var index = Tabs.IndexOf(tab);
+        if (index < 0) return;
+        if (tab == SelectedTab) SelectedTab = Tabs.Count == 1 ? null : Tabs[index + 1 < Tabs.Count ? index + 1 : index - 1];
+        Tabs.Remove(tab);
+        Unwatch(tab);
+        ReleaseView?.Invoke(tab);
+    }
+
+    /// <summary>Takes in a tab from another window, page and all, and goes to it.</summary>
+    public void Adopt(BrowserTab tab, int index) => AddTab(tab, background: false, index);
+
+    [RelayCommand(CanExecute = nameof(HasOtherTabs))]
+    private void MoveToNewWindow(BrowserTab? tab)
+    {
+        if ((tab ?? SelectedTab) is { } t) WindowManager.MoveToNewWindow(t);
+    }
+
+    private bool HasOtherTabs(BrowserTab? tab) => Tabs.Count > 1;
 
     private async void OnNewWindowRequested(BrowserTab source, CoreWebView2NewWindowRequestedEventArgs e)
     {
@@ -280,7 +328,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         if (tab == SelectedTab && Tabs.Count > 1)
             SelectedTab = Tabs[index + 1 < Tabs.Count ? index + 1 : index - 1];
         Tabs.Remove(tab);
-        tab.PropertyChanged -= OnTabPropertyChanged;
+        Unwatch(tab);
         DetachView?.Invoke(tab);
         tab.Close();
         if (Tabs.Count == 0) CloseWindowRequested?.Invoke();

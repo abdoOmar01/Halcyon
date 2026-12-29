@@ -11,7 +11,8 @@ namespace Halcyon.App.Controls;
 /// <summary>
 /// Drag a tab (strip) or card (Tab Overview) to reorder: the item follows the pointer, and the others make room
 /// live as it passes their centre. Works for a row or a wrapping grid. The actual move is the view model's
-/// (it keeps pinned tabs first); this only decides where the pointer is.
+/// (it keeps pinned tabs first); this only decides where the pointer is. Pulled away from the others, the item lifts out
+/// (<see cref="Out"/>), and goes wherever you let go. Esc or the right button puts it back.
 /// </summary>
 internal sealed class TabDragReorder
 {
@@ -29,12 +30,29 @@ internal sealed class TabDragReorder
     private Point _start;
     private Vector _grab;
     private bool _dragging;
+    /// <summary>The tab is out of the list, on the card that follows the mouse.</summary>
+    private bool _lifted;
+    /// <summary>Where it was when the drag began, for Esc.</summary>
+    private int _from;
+    /// <summary>Cancelled with the right button: its release still belongs to the drag, or a menu would open wherever the mouse is.</summary>
+    private bool _awaitRightUp;
+    private Window? _window;
+    /// <summary>
+    /// The panel with the items, which holds the mouse while you drag. Not the list itself: a list box that has the mouse outside
+    /// it scrolls and selects other items.
+    /// </summary>
+    private UIElement? _holder;
 
     /// <summary>True right after a drag ended, so the caller can skip the click it would otherwise see.</summary>
     public bool JustDragged { get; private set; }
 
     /// <summary>False while the list doesn't show every tab: there's no telling where between the hidden ones a tab would go.</summary>
     public Func<bool>? CanDrag { get; init; }
+
+    /// <summary>Lets the item leave the list, for another window.</summary>
+    public TabDragOut? Out { get; init; }
+    /// <summary>A drag is over, and the tab is still here.</summary>
+    public Action? Ended { get; init; }
 
     /// <param name="move">Moves the tab to an index in the tab list; returns whether it moved.</param>
     public TabDragReorder(ItemsControl list, Func<BrowserTab, int, bool> move, bool horizontalOnly)
@@ -45,7 +63,14 @@ internal sealed class TabDragReorder
         list.PreviewMouseLeftButtonDown += OnDown;
         list.PreviewMouseMove += OnMove;
         list.PreviewMouseLeftButtonUp += OnUp;
-        list.LostMouseCapture += (_, _) => End();
+        list.PreviewMouseRightButtonDown += OnRightDown;
+        list.PreviewMouseRightButtonUp += OnRightUp;
+        list.LostMouseCapture += (_, _) =>
+        {
+            if (_holder?.IsMouseCaptured == true) return; // the list let go of it, to the holder
+            _awaitRightUp = false;
+            if (_lifted) Cancel(); else End();
+        };
     }
 
     private void OnDown(object sender, MouseButtonEventArgs e)
@@ -57,19 +82,48 @@ internal sealed class TabDragReorder
 
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (_tab is null || e.LeftButton != MouseButtonState.Pressed) { if (_dragging) End(); return; }
-        var p = e.GetPosition(_list);
+        if (_tab is null || e.LeftButton != MouseButtonState.Pressed)
+        {
+            if (_lifted) Cancel(); // the button came up without a word
+            else if (_dragging) End();
+            return;
+        }
+        if (MoveTo(e.GetPosition(_list))) e.Handled = true;
+    }
+
+    /// <summary>The mouse, with the button down, is here in the list. False if that isn't a drag yet.</summary>
+    private bool MoveTo(Point p)
+    {
+        if (_tab is null) return false;
         if (!_dragging)
         {
-            if (Math.Abs(p.X - _start.X) < 6 && Math.Abs(p.Y - _start.Y) < 6) return;
-            if (Container(_tab) is not { } first) return;
+            if (Math.Abs(p.X - _start.X) < 6 && Math.Abs(p.Y - _start.Y) < 6) return false;
+            if (Container(_tab) is not { } first) return false;
             _dragging = true;
             _grab = _start - Home(first);
-            _list.CaptureMouse();
+            _from = IndexOf(_tab);
+            _holder = VisualTreeHelper.GetParent(first) as UIElement ?? _list;
+            _holder.CaptureMouse();
+            if (!_list.IsKeyboardFocusWithin) _list.Focus(); // so that Esc comes here, not to the page
+            _window = Window.GetWindow(_list);
+            if (_window is not null) _window.PreviewKeyDown += OnKey;
         }
-        e.Handled = true;
+        if (IndexOf(_tab) < 0) { End(); return true; } // closed meanwhile
+        if (Out is not null)
+        {
+            var screen = _list.PointToScreen(p);
+            var isOut = Out.IsOut(screen, _lifted) && (_lifted || _tab.CanChangeWindow);
+            if (isOut && !_lifted) LiftOut();
+            else if (!isOut && _lifted) PutBack();
+            if (_lifted) { Out.MoveTo(_tab, screen); return true; }
+        }
+        Reorder(p);
+        return true;
+    }
 
-        if (Container(_tab) is not { } c) return;
+    private void Reorder(Point p)
+    {
+        if (_tab is null || Container(_tab) is not { } c) return;
         // Make room: the item whose resting centre is nearest the dragged one's centre takes its place.
         var centre = p - _grab + new Vector(c.ActualWidth / 2, c.ActualHeight / 2);
         BrowserTab? nearest = null;
@@ -82,16 +136,10 @@ internal sealed class TabDragReorder
         }
         if (nearest is not null && nearest != _tab)
         {
-            // Where everything else is on screen right now (including any glide still under way)...
-            var before = new Dictionary<FrameworkElement, Point>();
-            foreach (var item in _list.Items)
-                if (item is BrowserTab t && t != _tab && Container(t) is { } tc) before[tc] = Shown(tc);
-            if (_move(_tab, IndexOf(nearest)))
+            var tab = _tab;
+            if (Rearrange(() => _move(tab, IndexOf(nearest))))
             {
-                _list.UpdateLayout();
-                // ...so each one can glide from there to its new place, instead of jumping.
-                foreach (var (tc, was) in before) GlideFrom(tc, was);
-                if (Container(_tab) is not { } moved) return;
+                if (Container(tab) is not { } moved) return;
                 c = moved;
             }
         }
@@ -102,14 +150,95 @@ internal sealed class TabDragReorder
         Panel.SetZIndex(c, 100);
     }
 
+    /// <summary>Changes the list, and lets the other items glide to their new places instead of jumping.</summary>
+    private bool Rearrange(Func<bool> change)
+    {
+        // Where everything else is on screen right now (including any glide still under way)...
+        var before = new Dictionary<FrameworkElement, Point>();
+        foreach (var item in _list.Items)
+            if (item is not BrowserTab t || t != _tab)
+                if (_list.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement { IsVisible: true } c) before[c] = Shown(c);
+        if (!change()) return false;
+        _list.UpdateLayout();
+        // ...so each one can glide from there.
+        foreach (var (c, was) in before) GlideFrom(c, was);
+        return true;
+    }
+
+    // ---- Out of the list -------------------------------------------------------------------
+
+    private void LiftOut()
+    {
+        _lifted = true;
+        Out!.Lift(_tab!);
+        if (Container(_tab!) is not { } c) return;
+        c.RenderTransform = Transform.Identity;
+        // A window's only tab leaves its place empty rather than nothing at all.
+        if (_list.Items.OfType<BrowserTab>().Count() == 1) c.Opacity = 0.35;
+        else Rearrange(() => { c.Visibility = Visibility.Collapsed; return true; });
+    }
+
+    private void PutBack()
+    {
+        _lifted = false;
+        Out!.PutAway();
+        if (_tab is not null) ShowAgain(_tab);
+    }
+
+    private void ShowAgain(BrowserTab tab)
+    {
+        if (Container(tab) is not { } c) return; // gone to another window
+        c.ClearValue(UIElement.OpacityProperty);
+        if (c.Visibility != Visibility.Visible) Rearrange(() => { c.ClearValue(UIElement.VisibilityProperty); return true; });
+    }
+
+    private void Cancel()
+    {
+        if (_lifted) PutBack();
+        if (_tab is { } tab && IndexOf(tab) != _from && IndexOf(tab) >= 0) Rearrange(() => _move(tab, _from));
+        JustDragged = true; // letting go of the left button later isn't a click
+        End();
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        Cancel();
+    }
+
+    private void OnRightDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_dragging) return;
+        e.Handled = true;
+        _awaitRightUp = true;
+        Cancel();
+    }
+
+    private void OnRightUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_awaitRightUp) return;
+        e.Handled = true;
+        _awaitRightUp = false;
+        _holder?.ReleaseMouseCapture();
+    }
+
     private void OnUp(object sender, MouseButtonEventArgs e)
     {
-        if (_dragging)
-        {
-            JustDragged = true;
-            e.Handled = true;
-        }
+        if (_dragging) e.Handled = true;
+        Release(e.GetPosition(_list));
+    }
+
+    private void Release(Point p)
+    {
+        if (_dragging) JustDragged = true;
+        if (!_lifted) { End(); return; }
+        var (tab, screen) = (_tab!, _list.PointToScreen(p));
+        _lifted = false; // before the drop: the window that comes to the front takes the mouse from this one
         End();
+        if (!Out!.Drop(tab, screen, _grab)) { ShowAgain(tab); return; }
+        // Gone by then. If it isn't after all (its page went full screen that instant), it mustn't stay hidden.
+        _list.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => ShowAgain(tab));
     }
 
     private void End()
@@ -128,7 +257,10 @@ internal sealed class TabDragReorder
         var wasDragging = _dragging;
         _dragging = false;
         _tab = null;
-        if (wasDragging && _list.IsMouseCaptured) _list.ReleaseMouseCapture();
+        if (_window is not null) _window.PreviewKeyDown -= OnKey;
+        _window = null;
+        if (wasDragging && !_awaitRightUp) _holder?.ReleaseMouseCapture();
+        if (wasDragging) Ended?.Invoke();
     }
 
     /// <summary>Where the item is drawn right now: its slot plus any offset or glide in progress.</summary>

@@ -6,6 +6,7 @@ The full list. For the short version, see the [README](../README.md).
 
 - Tabs in the title bar that shrink to fit, middle-click to close, Ctrl+Tab / Ctrl+1…9, reopen closed tab, popups open as real tabs (so `window.opener` / OAuth flows work)
 - Drag to reorder: tabs along the strip, or cards in the Tab Overview; the others slide aside as you go (`Controls/TabDragReorder.cs`)
+- Drag a tab or card out of its window to give it a window of its own, or onto another window's tab strip (the bar in the compact layout) to move it there. Esc or a right-click puts it back. The tab's menu has "Move to new window" as well. The page moves as it is, without loading again (`WindowManager.MoveTab`, `Controls/TabDragOut.cs`, `Halcyon.Core/TabDrop.cs`). Private and normal tabs stay in their own kind of window.
 - Pinned tabs (right-click → Pin tab): kept first, shown as small icon-only tabs (with a pin badge in the Tab Overview), and remembered across restarts
 - Two tab layouts (Settings → Tab layout):
   - **Classic:** tab strip in the title bar.

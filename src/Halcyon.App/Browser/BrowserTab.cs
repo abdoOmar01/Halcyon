@@ -103,6 +103,11 @@ internal sealed partial class BrowserTab : ObservableObject
     /// would be asked for twice, which uses up a link that only works once.
     /// </summary>
     public bool IsLoadedByEngine { get; set; }
+    /// <summary>
+    /// It can go to another window: its page is running, or hasn't been loaded yet. Not while its engine starts, which is tied
+    /// to the window it started in, nor from full screen.
+    /// </summary>
+    public bool CanChangeWindow => _outlivesFirstWindow && !IsLoadedByEngine && (View is null || Core is { ContainsFullScreenElement: false });
     /// <summary>A private-window tab: in-memory profile; nothing goes to history, favicons, downloads or the session.</summary>
     public bool IsPrivate => Owner?.IsPrivate == true;
 
@@ -182,6 +187,27 @@ internal sealed partial class BrowserTab : ObservableObject
     {
         await EnsureEngineAsync(view, isPrivate);
         LetPagesCloseOnlyTheirTab(view);
+        OutliveFirstWindow(view);
+    }
+
+    private static bool _outlivesFirstWindow = true;
+
+    /// <summary>
+    /// The WebView2 control ends the page when the window it started in closes, even if the page is in another one by then.
+    /// Taken off as well: Halcyon closes the views in a window itself (MainWindow.Closed). If a new WebView2 package names these
+    /// differently, tabs stay in their window (<see cref="CanChangeWindow"/>) rather than lose their page later.
+    /// </summary>
+    private static void OutliveFirstWindow(WebView2 view)
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        if (typeof(WebView2).GetField("m_webview2Base", hidden)?.GetValue(view) is { } inner
+            && inner.GetType().GetField("_parentWindow", hidden) is { } window
+            && inner.GetType().GetMethod("ParentWindow_Closed", hidden) is { } endsPage)
+        {
+            if (window.GetValue(inner) is Window first) first.Closed -= endsPage.CreateDelegate<EventHandler>(inner);
+            window.SetValue(inner, null); // or a closed window would stay in memory for as long as the page
+        }
+        else _outlivesFirstWindow = false;
     }
 
     /// <summary>

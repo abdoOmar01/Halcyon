@@ -53,7 +53,7 @@ Glossy glass, sky and aqua gradients, soft glows and bubbles. No AI, no account,
 - Bookmarks with folders, and import from Chrome, Edge, Firefox and others
 - Downloads with speed, time left, pause and resume
 - Tabs, windows and each tab's back/forward history all return after a restart or crash
-- Pinned tabs, drag to reorder, and an optional compact layout with a single top bar
+- Pinned tabs, drag to reorder or to another window, and an optional compact layout with a single top bar
 
 [**See everything Halcyon does →**](docs/features.md), including all [keyboard shortcuts](docs/features.md#keyboard-shortcuts).
 
@@ -97,7 +97,7 @@ Halcyon is WPF on .NET 10, with WebView2 (Chromium) for the pages. The [develope
 
 ## Roadmap
 
-1. **Daily-driver polish:** dragging tabs between windows, accessibility
+1. **Daily-driver polish:** accessibility
 2. **Privacy depth:** fuller filter-list support
 3. **Easier to get, later:** signed builds, winget
 
