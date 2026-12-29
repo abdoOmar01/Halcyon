@@ -20,6 +20,9 @@ internal sealed partial class DownloadItem : ObservableObject
     [ObservableProperty] public partial string State { get; set; } = "InProgress";
     [ObservableProperty] public partial bool IsPaused { get; set; }
 
+    /// <summary>The page view it came from, which has to stay until it's done (<see cref="DownloadManager.HasActive"/>).</summary>
+    internal CoreWebView2? From { get; init; }
+
     public string FileName => Path.GetFileName(FilePath);
     public bool IsActive => State == "InProgress";
     public bool IsDone => State == "Completed";
@@ -154,7 +157,15 @@ internal sealed class DownloadManager
 
     /// <summary>Takes over a tab's downloads. <paramref name="started"/> tells the tab's window, which opens its flyout.</summary>
     public void Attach(CoreWebView2 core, bool isPrivate, Action<DownloadItem> started) =>
-        core.DownloadStarting += (_, e) => OnDownloadStarting(e, isPrivate, started);
+        core.DownloadStarting += (_, e) => OnDownloadStarting(core, e, isPrivate, started);
+
+    /// <summary>
+    /// Is something still downloading from this view? If it's taken down, the engine finishes the download but no longer says
+    /// how it's going, and it can't be stopped any more. So a closed tab's view is kept, out of sight, until then.
+    /// </summary>
+    public bool HasActive(CoreWebView2 core) => Items.Any(i => i.IsActive && i.From == core);
+    /// <summary>A download finished, failed or was cancelled.</summary>
+    public event Action? Ended;
 
     /// <summary>The last private window closed: drop its downloads from the list (the files stay on disk).</summary>
     public void ForgetPrivate()
@@ -162,7 +173,7 @@ internal sealed class DownloadManager
         foreach (var item in _private.Where(i => !i.IsActive).ToList()) { Items.Remove(item); _private.Remove(item); }
     }
 
-    private void OnDownloadStarting(CoreWebView2DownloadStartingEventArgs e, bool isPrivate, Action<DownloadItem> started)
+    private void OnDownloadStarting(CoreWebView2 core, CoreWebView2DownloadStartingEventArgs e, bool isPrivate, Action<DownloadItem> started)
     {
         // Halcyon's own download list replaces Edge's bubble. Except, with SmartScreen off, for programs: the engine
         // then holds them until you press "Keep", which only its own bubble offers.
@@ -177,7 +188,7 @@ internal sealed class DownloadManager
 
         var total = (long)(op.TotalBytesToReceive ?? 0);
         var id = isPrivate ? _nextPrivateId-- : _db.Downloads.Add(op.Uri, e.ResultFilePath, total);
-        var item = new DownloadItem { Id = id, Url = op.Uri, FilePath = e.ResultFilePath, Total = total };
+        var item = new DownloadItem { Id = id, Url = op.Uri, FilePath = e.ResultFilePath, Total = total, From = core };
         if (isPrivate) _private.Add(item);
         item.Attach(op);
         Items.Insert(0, item);
@@ -203,6 +214,7 @@ internal sealed class DownloadManager
             }
             item.FilePath = op.ResultFilePath;
             if (item.State != "InProgress" && !isPrivate) _db.Downloads.Update(item.Id, item.State, item.Total);
+            if (!item.IsActive) Ended?.Invoke();
         };
         item.SampleSpeed(DateTime.UtcNow); // the starting point
         _speedTimer.Start();
@@ -230,6 +242,7 @@ internal sealed class DownloadManager
             item.State = "Interrupted";
             if (!_private.Contains(item)) _db.Downloads.Update(item.Id, item.State, item.Total);
         }
+        Ended?.Invoke();
     }
 
     public void ClearFinished()

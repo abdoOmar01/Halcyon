@@ -74,6 +74,7 @@ The full list. For the short version, see the [README](../README.md).
 
 ## Downloads
 
+- A link that opens a new tab just to download a file doesn't leave a blank tab behind. Closing a tab doesn't stop what it's downloading.
 - Downloads: Halcyon's own glass flyout and downloads page (Ctrl+J), with pause, resume, cancel, open and show-in-folder
   - Running downloads show their speed and time left ("4.9 MB of 8 MB · 476 KB/s · 7 s left"), smoothed so the numbers don't jump (`Halcyon.Core/DownloadSpeed.cs`).
 

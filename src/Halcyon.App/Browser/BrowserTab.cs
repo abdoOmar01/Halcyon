@@ -93,6 +93,11 @@ internal sealed partial class BrowserTab : ObservableObject
     public IBrowserShell? Owner { get; set; }
     /// <summary>The tab whose link opened this one (the next one from it goes after this).</summary>
     public BrowserTab? OpenedBy { get; set; }
+    /// <summary>
+    /// A page is opening this tab, and the engine loads the address into it. Until it has, selecting the tab mustn't: the page
+    /// would be asked for twice, which uses up a link that only works once.
+    /// </summary>
+    public bool IsLoadedByEngine { get; set; }
     /// <summary>A private-window tab: in-memory profile; nothing goes to history, favicons, downloads or the session.</summary>
     public bool IsPrivate => Owner?.IsPrivate == true;
 
@@ -105,6 +110,8 @@ internal sealed partial class BrowserTab : ObservableObject
 
     public event Action<BrowserTab, CoreWebView2NewWindowRequestedEventArgs>? NewWindowRequested;
     public event Action<BrowserTab>? CloseRequested;
+    /// <summary>The tab was only opened for a file, which is downloading: there's no page in it.</summary>
+    public event Action<BrowserTab>? OnlyDownloaded;
     public event Action<BrowserTab, bool>? FullScreenChanged;
 
     /// <summary>When this tab was asked for, and which stages of its first page were timed (PerfLog).</summary>
@@ -278,6 +285,7 @@ internal sealed partial class BrowserTab : ObservableObject
         core.ContentLoading += (_, e) =>
         {
             if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
+            if (core.Source is not ("about:blank" or "")) _hadPage = true;
             AllowDevTools(core.Source);
             OnContentLoading(e);
         };
@@ -298,8 +306,16 @@ internal sealed partial class BrowserTab : ObservableObject
         core.FrameCreated += (_, e) => WatchFrame(e.Frame);
         var view = View!;
         core.ProcessFailed += (_, e) => OnProcessFailed(view, e); // BrowserTab.Crashes.cs
-        core.DownloadStarting += (_, _) => _downloadInNavigation = true;
-        core.ScriptDialogOpening += (_, e) => WebUi.OnScriptDialog(this, e);
+        core.DownloadStarting += (_, _) =>
+        {
+            _downloadInNavigation = true;
+            if (!_hadPage && NavHistory.Entries.Count == 0) Post(() => _ = LeaveIfEmptyAsync(core)); // after the download has been set up
+        };
+        core.ScriptDialogOpening += (_, e) =>
+        {
+            if (View == view) WebUi.OnScriptDialog(this, e);
+            else if (e.Kind == CoreWebView2ScriptDialogKind.Beforeunload) e.Accept(); // the tab is closed (GiveUpView): nothing to ask
+        };
         core.BasicAuthenticationRequested += (_, e) => WebUi.OnBasicAuth(this, e);
         core.PermissionRequested += (_, e) => WebUi.OnPermission(this, e);
         core.ContextMenuRequested += (_, e) => WebUi.OnContextMenu(this, e);
@@ -308,6 +324,22 @@ internal sealed partial class BrowserTab : ObservableObject
             (_, e) => Security = SecurityDetails.Parse(e.ParameterObjectAsJson);
         _ = EnableSecurityEventsAsync(core);
         AppServices.Downloads.Attach(core, IsPrivate, item => Owner?.OnDownloadStarted(item));
+    }
+
+    /// <summary>This tab has shown a page at some point.</summary>
+    private bool _hadPage;
+
+    /// <summary>A download started before any page: unless a script wrote something into the blank page, the tab has done its job.</summary>
+    private async Task LeaveIfEmptyAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var empty = await core.ExecuteScriptAsync("!document.body?.hasChildNodes()").WaitAsync(TimeSpan.FromSeconds(3));
+            // The navigation that became a download still has to end: another one started before that gets the error page for it.
+            for (var i = 0; i < 60 && IsLoading; i++) await Task.Delay(50);
+            if (empty == "true" && !_hadPage && core == Core) OnlyDownloaded?.Invoke(this);
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException) { } // can't tell: it stays
     }
 
     // ---- Messages to Halcyon's own pages ---------------------------------------------------------
@@ -772,6 +804,12 @@ internal sealed partial class BrowserTab : ObservableObject
     /// </summary>
     private async Task ShowErrorPageAsync(CoreWebView2WebErrorStatus status, string url)
     {
+        if (status == CoreWebView2WebErrorStatus.ConnectionAborted)
+        {
+            // Also what a download looks like, when it's the first thing in a tab: the engine says so just after this.
+            await Task.Delay(300);
+            if (_downloadInNavigation || IsLoading) return;
+        }
         if (Core is not { } core) return;
         var html = ErrorPage.Build(status, url);
         _errorPageWrittenAt = DateTime.UtcNow;
@@ -864,6 +902,24 @@ internal sealed partial class BrowserTab : ObservableObject
     public void ToggleMute()
     {
         if (Core is { } core) core.IsMuted = !core.IsMuted;
+    }
+
+    /// <summary>
+    /// The tab is closing while something downloads from it: gives up its view, silent and blank, for the window to keep until
+    /// that's done. The page itself is gone, as with any closed tab.
+    /// </summary>
+    public WebView2? GiveUpView()
+    {
+        if (View is not { } view || Core is not { } core) return null;
+        View = null;
+        _initialized = false;
+        try
+        {
+            core.IsMuted = true;
+            core.Navigate("about:blank");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        return view;
     }
 
     public void Close()

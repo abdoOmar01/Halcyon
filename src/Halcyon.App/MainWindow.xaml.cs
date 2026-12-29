@@ -375,13 +375,37 @@ public partial class MainWindow : Window
     private void DisposeSpare()
     {
         _closed = true;
+        DropDownloadViews(all: true);
         if (_spare is { } spare) Discard(spare.View);
         _spare = null;
     }
 
     private void DetachView(BrowserTab tab)
     {
-        if (tab.View is { } v) WebHost.Children.Remove(v);
+        if (tab.View is not { } v) return;
+        if (!_closed && tab.Core is { } core && AppServices.Downloads.HasActive(core) && tab.GiveUpView() is { } busy)
+        {
+            if (_downloading.Count == 0) AppServices.Downloads.Ended += OnDownloadEnded;
+            _downloading.Add((busy, core));
+            busy.Visibility = Visibility.Collapsed;
+        }
+        else WebHost.Children.Remove(v);
+    }
+
+    /// <summary>Views of closed tabs that something is still downloading from (see DownloadManager.HasActive).</summary>
+    private readonly List<(WebView2 View, Microsoft.Web.WebView2.Core.CoreWebView2 Core)> _downloading = [];
+
+    private void OnDownloadEnded() => Dispatcher.BeginInvoke(() => DropDownloadViews(all: false)); // not from inside the engine's event
+
+    private void DropDownloadViews(bool all)
+    {
+        foreach (var kept in _downloading.Where(d => all || !AppServices.Downloads.HasActive(d.Core)).ToList())
+        {
+            _downloading.Remove(kept);
+            WebHost.Children.Remove(kept.View);
+            BrowserTab.DisposeDead(kept.View);
+        }
+        if (_downloading.Count == 0) AppServices.Downloads.Ended -= OnDownloadEnded;
     }
 
     private void ShowSelected()

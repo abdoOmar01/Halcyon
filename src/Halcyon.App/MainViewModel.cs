@@ -173,6 +173,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         tab.Owner = this;
         tab.NewWindowRequested += OnNewWindowRequested;
         tab.CloseRequested += t => RemoveTab(t); // the page closed itself: no sound
+        tab.OnlyDownloaded += LeaveDownloadTab;
         tab.FullScreenChanged += (t, full) => { if (t == SelectedTab) FullScreenRequested?.Invoke(full); };
         tab.PropertyChanged += OnTabPropertyChanged;
         // Pinned tabs stay first: other tabs never land among them.
@@ -194,8 +195,9 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
             var index = Tabs.IndexOf(source) + 1;
             // Several links opened in the background line up in the order you clicked them.
             while (background && index < Tabs.Count && Tabs[index].OpenedBy == source) index++;
-            var tab = AddTab(new BrowserTab(e.Uri) { OpenedBy = source }, background, index, create: false);
-            if (AttachView is not null) await AttachView(tab, false);
+            var tab = AddTab(new BrowserTab(e.Uri) { OpenedBy = source, IsLoadedByEngine = true }, background, index, create: false);
+            try { if (AttachView is not null) await AttachView(tab, false); }
+            finally { tab.IsLoadedByEngine = false; }
             if (tab.Core is { } core) { e.NewWindow = core; e.Handled = true; }
         }
         finally { deferral.Complete(); }
@@ -220,7 +222,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         if (newValue is null) return;
         newValue.IsSelected = true;
         newValue.LastActive = DateTime.UtcNow;
-        if (newValue.View is null) _ = AttachView?.Invoke(newValue, true);
+        if (newValue is { View: null, IsLoadedByEngine: false }) _ = AttachView?.Invoke(newValue, true);
         newValue.Resume();
         UpdateSiteAdblock();
     }
@@ -244,11 +246,20 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         if (RemoveTab(tab ?? SelectedTab)) SoundFx.Play(Sound.Tick);
     }
 
-    private bool RemoveTab(BrowserTab? tab)
+    /// <summary>A link opened a tab just to download a file: back to where the link was. The download goes on without the tab.</summary>
+    private void LeaveDownloadTab(BrowserTab tab)
+    {
+        if (!Tabs.Contains(tab)) return;
+        if (Tabs.Count == 1) { tab.Navigate(InternalPages.Url("newtab")); return; } // closing it would close the window
+        if (tab == SelectedTab && tab.OpenedBy is { } from && Tabs.Contains(from)) SelectedTab = from;
+        RemoveTab(tab, canReopen: false); // that would download the file again
+    }
+
+    private bool RemoveTab(BrowserTab? tab, bool canReopen = true)
     {
         if (tab is null || !Tabs.Contains(tab)) return false;
         var index = Tabs.IndexOf(tab);
-        if (!tab.IsInternal || tab.Url != InternalPages.Url("newtab"))
+        if (canReopen && (!tab.IsInternal || tab.Url != InternalPages.Url("newtab")))
             _closed.Push((tab.Url, index, [.. tab.NavHistory.Entries], tab.NavHistory.Index)); // Ctrl+Shift+T brings its history back too
 
         if (tab == SelectedTab && Tabs.Count > 1)
