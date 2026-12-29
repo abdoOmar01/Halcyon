@@ -37,6 +37,18 @@ internal static class FaviconCache
         return image;
     }
 
+    /// <summary>A site's remembered icon for Halcyon's own pages: the image itself, as an address. Null if there's none.</summary>
+    public static string? DataUri(string? url)
+    {
+        if (HostOf(url) is not { } host) return null;
+        try
+        {
+            var file = new FileInfo(FileFor(host));
+            return file is { Exists: true, Length: > 0 and < 256 * 1024 } ? "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(file.FullName)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>Stores a site's icon (PNG bytes) and returns it ready for display.
     /// <paramref name="remember"/> is false in private windows: the icon is shown but not kept.</summary>
     public static ImageSource? Put(string? url, byte[] png, bool remember = true)

@@ -139,6 +139,7 @@ main { position: relative; z-index: 1; }
   content: ""; position: absolute; left: 12%; right: 12%; top: 5%; height: 46%; border-radius: 50%;
   background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.15));
 }
+.orb img { width: 50%; height: 50%; object-fit: contain; position: relative; z-index: 1; border-radius: 3px; filter: drop-shadow(0 1px 1px rgba(0,30,80,.35)); }
 .orb svg { width: 55%; height: 55%; position: relative; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,30,80,.45)); }
 
 /* Search / text inputs: white pill with inner glow */

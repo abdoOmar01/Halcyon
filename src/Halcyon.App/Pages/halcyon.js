@@ -62,8 +62,16 @@ const halcyon = (() => {
     try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
   }
 
+  /** The part of an address people know a site by: "wikipedia.org" for en.m.wikipedia.org, but all of bt.co.uk. */
+  function siteName(url) {
+    const parts = host(url).split('.');
+    const prefix = /^(www\d?|m|mobile|amp|[a-z]{2}|[a-z]{2}-[a-z]{2,4})$/, suffix = /^(com?|org|net|gov|edu|ac|or|ne|go|gob)$/;
+    while (parts.length > 2 && prefix.test(parts[0]) && !(parts.length === 3 && suffix.test(parts[1]))) parts.shift();
+    return parts.join('.');
+  }
+
   function initial(title, url) {
-    const s = (host(url) || title || '?').trim();
+    const s = (siteName(url) || title || '?').trim();
     return (s[0] || '?').toUpperCase();
   }
 

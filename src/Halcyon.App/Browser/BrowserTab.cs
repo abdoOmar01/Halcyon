@@ -123,6 +123,7 @@ internal sealed partial class BrowserTab : ObservableObject
             Favicon = FaviconCache.Get(url);
         }
         if (!string.IsNullOrEmpty(title)) Title = title;
+        else if (IsInternal) Title = InternalPages.Title(InternalPage);
         else if (url is not null && !IsInternal && Uri.TryCreate(url, UriKind.Absolute, out var u)) Title = u.Host;
     }
 

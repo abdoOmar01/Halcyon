@@ -93,7 +93,8 @@ internal static class PageBridge
             {
                 var bookmarks = db.Bookmarks.Links().Take(8).Select(b => new { url = b.Url, title = b.Title, bookmark = true });
                 var top = db.History.TopSites(16).Select(s => new { url = s.Url, title = s.Title, bookmark = false });
-                return bookmarks.Concat(top).DistinctBy(s => s.url).Take(12).ToList();
+                return bookmarks.Concat(top).DistinctBy(s => s.url).Take(12)
+                    .Select(s => new { s.url, s.title, s.bookmark, icon = FaviconCache.DataUri(s.url) }).ToList();
             }
 
             case "history.list":

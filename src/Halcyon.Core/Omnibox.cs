@@ -84,6 +84,19 @@ public static class InternalPages
 
     public static string Url(string name) => $"{Prefix}{name}/";
 
+    /// <summary>What a page calls itself (its &lt;title&gt;), for a tab that hasn't loaded it yet.</summary>
+    public static string Title(string? name) => name switch
+    {
+        "history" => "History",
+        "bookmarks" => "Bookmarks",
+        "downloads" => "Downloads",
+        "settings" => "Settings",
+        "reader" => "Reader view",
+        "passwords" => "Passwords",
+        "welcome" => "Welcome to Halcyon",
+        _ => "New Tab",
+    };
+
     public static bool TryMap(string input, out string url)
     {
         url = "";

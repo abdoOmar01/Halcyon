@@ -54,7 +54,7 @@ public sealed class InitialConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var s = value as string ?? "";
-        if (Uri.TryCreate(s, UriKind.Absolute, out var u)) s = u.Host.StartsWith("www.") ? u.Host[4..] : u.Host;
+        if (Uri.TryCreate(s, UriKind.Absolute, out var u)) s = Halcyon.Core.SiteName.Of(u.Host);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]).ToString() : "•";
     }
 

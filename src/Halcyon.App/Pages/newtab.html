@@ -175,7 +175,7 @@
     if (!sites.length) { document.getElementById('hint').hidden = false; return; }
     box.innerHTML = sites.map((s) => `
       <a class="tile glass${s.bookmark ? ' bookmark' : ''}" href="${halcyon.esc(s.url)}" title="${halcyon.esc(s.title || s.url)}">
-        <div class="orb" style="--h:${halcyon.hue(s.url)}">${halcyon.esc(halcyon.initial(s.title, s.url))}</div>
+        <div class="orb" style="--h:${halcyon.hue(s.url)}">${s.icon ? `<img src="${halcyon.esc(s.icon)}" alt="">` : halcyon.esc(halcyon.initial(s.title, s.url))}</div>
         <span>${halcyon.esc(s.title || halcyon.host(s.url))}</span>
       </a>`).join('');
   }).catch(() => {});
