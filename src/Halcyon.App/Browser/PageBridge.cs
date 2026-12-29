@@ -142,6 +142,9 @@ internal static class PageBridge
             case "popups.unallow":
                 AppServices.Settings.Update(s => s.PopupAllowList.Remove(HttpsOnly.HostKey(Str(a, "host"))));
                 return SettingsInfo();
+            case "zoom.forget":
+                AppServices.Settings.Update(s => s.SiteZoom.Remove(Str(a, "host")));
+                return SettingsInfo();
             case "settings.pickFolder":
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { InitialDirectory = settings.Current.DownloadDirectory };
@@ -403,6 +406,7 @@ internal static class PageBridge
             smartScreen = s.SmartScreen,
             httpsOnlyExceptions = s.HttpsOnlyExceptions,
             popupAllowList = s.PopupAllowList,
+            siteZoom = s.SiteZoom.Select(z => new { host = z.Key, percent = ZoomLevels.Clamp(z.Value) }),
             trackingPrevention = s.TrackingPrevention,
             notificationPrompts = s.NotificationPrompts,
             clearHistoryOnExit = s.ClearHistoryOnExit,

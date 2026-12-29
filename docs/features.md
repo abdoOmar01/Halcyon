@@ -21,6 +21,7 @@ The full list. For the short version, see the [README](../README.md).
 ## Address bar and New Tab page
 
 - New Tab tiles: your bookmarks and most visited sites, each with the site's own icon on a glossy orb. The icons come from the ones already saved for tabs, so nothing is fetched for them. A site without one gets its first letter (W for `en.wikipedia.org`).
+- Page zoom is remembered for each site, however you zoom: menu, keyboard or Ctrl+wheel. The address bar shows the level when it isn't 100%, and a click on it goes back to 100%. Settings → Look & feel lists the sites with their own level. What you change in a private window isn't saved (`Browser/BrowserTab.Zoom.cs`, `Halcyon.Core/ZoomLevels.cs`).
 - Omnibox: tells URLs from searches, suggests from history and bookmarks, Ctrl+Enter for `www.….com`, Alt+Enter for a new tab
 - Search suggestions from your search engine (Google, Bing, DuckDuckGo or Brave; Startpage has none) in the address bar and the New Tab search box. What you type is sent to the engine, so there's a switch for it in Settings.
 - On the New Tab page the toolbar's address box steps aside: the page's own search box takes over (Ctrl+L focuses it), and the empty bar still drags the window.

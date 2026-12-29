@@ -286,6 +286,7 @@ internal sealed partial class BrowserTab : ObservableObject
         {
             if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
             if (core.Source is not ("about:blank" or "")) _hadPage = true;
+            ZoomForPage(core.Source);
             AllowDevTools(core.Source);
             OnContentLoading(e);
         };
@@ -306,6 +307,7 @@ internal sealed partial class BrowserTab : ObservableObject
         core.FrameCreated += (_, e) => WatchFrame(e.Frame);
         var view = View!;
         core.ProcessFailed += (_, e) => OnProcessFailed(view, e); // BrowserTab.Crashes.cs
+        view.ZoomFactorChanged += (_, _) => OnZoomFactorChanged(view); // BrowserTab.Zoom.cs
         core.DownloadStarting += (_, _) =>
         {
             _downloadInNavigation = true;

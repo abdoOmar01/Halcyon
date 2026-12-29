@@ -82,6 +82,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         VaultService.StateChanged += OnVaultChanged;
         AppServices.AdBlock.Reloaded += ResetCosmetics;
         ThemeManager.Changed += _onThemeChanged;
+        BrowserTab.PrivateZoomChanged += FollowZoom;
         Tabs.CollectionChanged += (_, _) => SessionChanged?.Invoke();
         _suspendTimer.Tick += async (_, _) => await SuspendIdleTabsAsync();
         _suspendTimer.Start();
@@ -98,6 +99,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         VaultService.StateChanged -= OnVaultChanged;
         AppServices.AdBlock.Reloaded -= ResetCosmetics;
         ThemeManager.Changed -= _onThemeChanged;
+        BrowserTab.PrivateZoomChanged -= FollowZoom;
         foreach (var t in Tabs.ToList())
         {
             t.PropertyChanged -= OnTabPropertyChanged;
@@ -122,8 +124,14 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         foreach (var t in Tabs) if (t.InternalPage == "passwords") PageBridge.Push(t, "vault", null);
     }
 
+    private void FollowZoom()
+    {
+        foreach (var t in Tabs) t.FollowZoom();
+    }
+
     private void OnSettingsChanged(Settings s)
     {
+        FollowZoom();
         ShowBookmarksBar = s.ShowBookmarksBar;
         IsCompactLayout = s.TabLayout == "compact";
         if (s.Theme != _lastTheme) { _lastTheme = s.Theme; ThemeManager.Apply(s.Theme); }
@@ -414,11 +422,12 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     }
     [RelayCommand] private void Print() => SelectedTab?.Core?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
 
+    /// <summary>"in", "out", or back to 100%.</summary>
     [RelayCommand]
-    private void Zoom(string delta)
+    private void Zoom(string? change)
     {
-        if (SelectedTab?.View is not { } v) return;
-        v.ZoomFactor = delta == "0" ? 1.0 : Math.Clamp(v.ZoomFactor + double.Parse(delta, System.Globalization.CultureInfo.InvariantCulture), 0.25, 5.0);
+        if (SelectedTab is { Core: not null } tab)
+            tab.SetZoom(change is "in" or "out" ? ZoomLevels.Next(tab.Zoom, larger: change == "in") : ZoomLevels.Normal);
     }
 
     // ---- Bookmarks / ad-block -------------------------------------------------------------

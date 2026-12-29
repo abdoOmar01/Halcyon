@@ -125,6 +125,13 @@
         <KeyBinding Modifiers="Ctrl+Shift" Key="R" Command="{Binding HardReloadCommand}"/>
         <KeyBinding Key="F12" Command="{Binding DevToolsCommand}"/>
         <KeyBinding Modifiers="Ctrl" Key="F" Command="{Binding FindCommand}"/>
+        <KeyBinding Modifiers="Ctrl" Key="OemPlus" Command="{Binding ZoomCommand}" CommandParameter="in"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="OemPlus" Command="{Binding ZoomCommand}" CommandParameter="in"/>
+        <KeyBinding Modifiers="Ctrl" Key="Add" Command="{Binding ZoomCommand}" CommandParameter="in"/>
+        <KeyBinding Modifiers="Ctrl" Key="OemMinus" Command="{Binding ZoomCommand}" CommandParameter="out"/>
+        <KeyBinding Modifiers="Ctrl" Key="Subtract" Command="{Binding ZoomCommand}" CommandParameter="out"/>
+        <KeyBinding Modifiers="Ctrl" Key="D0" Command="{Binding ZoomCommand}" CommandParameter="reset"/>
+        <KeyBinding Modifiers="Ctrl" Key="NumPad0" Command="{Binding ZoomCommand}" CommandParameter="reset"/>
         <KeyBinding Key="F3" Command="{Binding FindCommand}"/>
         <KeyBinding Key="F9" Command="{Binding ToggleReaderCommand}"/>
         <KeyBinding Modifiers="Ctrl+Shift" Key="A" Command="{Binding ToggleTabOverviewCommand}"/>
@@ -452,6 +459,14 @@
                                         </Button.Style>
                                         <Path Data="{StaticResource IconBook}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
                                     </Button>
+                                    <!-- Only when the page isn't at 100% -->
+                                    <Button x:Name="ZoomButton" Style="{StaticResource GlassButton}" MinWidth="40" Height="24" Padding="5,0" Margin="0,0,2,0"
+                                            Command="{Binding ZoomCommand}" CommandParameter="reset"
+                                            Visibility="{Binding SelectedTab.IsZoomed, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
+                                            ToolTip="Page zoom for this site. Click for 100% (Ctrl+0)" AutomationProperties.Name="Reset zoom to 100%">
+                                        <TextBlock Text="{Binding SelectedTab.Zoom, StringFormat={}{0}%, FallbackValue=''}" FontSize="11" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Button>
                                     <Button Style="{StaticResource GlassButton}" Width="26" Height="24"
                                         Command="{Binding ToggleBookmarkCommand}" ToolTip="Bookmark this page (Ctrl+D)" AutomationProperties.Name="Bookmark this page">
                                     <Path x:Name="StarIcon" Data="{StaticResource IconStar}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
@@ -535,9 +550,9 @@
                                         <MenuItem.Icon><Path Data="{StaticResource IconKey}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
                                     </MenuItem>
                                     <Separator/>
-                                    <MenuItem Header="Zoom in" InputGestureText="Ctrl++" Command="{Binding ZoomCommand}" CommandParameter="0.1"><MenuItem.Icon><Path Data="{StaticResource IconZoomIn}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Zoom out" InputGestureText="Ctrl+−" Command="{Binding ZoomCommand}" CommandParameter="-0.1"><MenuItem.Icon><Path Data="{StaticResource IconZoomOut}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Reset zoom" InputGestureText="Ctrl+0" Command="{Binding ZoomCommand}" CommandParameter="0"><MenuItem.Icon><Path Data="{StaticResource IconZoomReset}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Zoom in" InputGestureText="Ctrl++" Command="{Binding ZoomCommand}" CommandParameter="in"><MenuItem.Icon><Path Data="{StaticResource IconZoomIn}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Zoom out" InputGestureText="Ctrl+−" Command="{Binding ZoomCommand}" CommandParameter="out"><MenuItem.Icon><Path Data="{StaticResource IconZoomOut}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Reset zoom" InputGestureText="Ctrl+0" Command="{Binding ZoomCommand}" CommandParameter="reset"><MenuItem.Icon><Path Data="{StaticResource IconZoomReset}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
                                     <Separator/>
                                     <MenuItem Header="Find in page…" InputGestureText="Ctrl+F" Command="{Binding FindCommand}">
                                         <MenuItem.Icon><Path Data="{StaticResource IconSearch}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>

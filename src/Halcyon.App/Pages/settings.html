@@ -57,6 +57,10 @@
       <label for="bar">Show bookmarks bar</label>
       <div class="switch"><input type="checkbox" id="bar" data-key="showBookmarksBar"><span></span></div>
     </div>
+    <div class="field" style="display:block" id="zoomRow" hidden>
+      <label>Page zoom<small>Halcyon remembers how far you zoom in or out on each site. These aren't at 100%.</small></label>
+      <div class="chips" id="zoom"></div>
+    </div>
   </section>
 
   <section class="glass">
@@ -263,6 +267,8 @@
     $('httpsExceptions').innerHTML = s.httpsOnlyExceptions.length
       ? s.httpsOnlyExceptions.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unexcept="${halcyon.esc(h)}" title="Require HTTPS on this site again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
+    $('zoomRow').hidden = !s.siteZoom.length;
+    $('zoom').innerHTML = s.siteZoom.map((z) => `<span class="chip">${halcyon.esc(z.host)} · ${z.percent}%<button class="btn icon-btn" data-unzoom="${halcyon.esc(z.host)}" title="Back to 100% on this site">${halcyon.icons.x}</button></span>`).join('');
     $('popups').innerHTML = s.popupAllowList.length
       ? s.popupAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unpopup="${halcyon.esc(h)}" title="Block popups on this site again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
@@ -288,6 +294,8 @@
     if (unexcept) return render(await halcyon.call('https.unexcept', { host: unexcept.dataset.unexcept }));
     const unpopup = e.target.closest('[data-unpopup]');
     if (unpopup) return render(await halcyon.call('popups.unallow', { host: unpopup.dataset.unpopup }));
+    const unzoom = e.target.closest('[data-unzoom]');
+    if (unzoom) return render(await halcyon.call('zoom.forget', { host: unzoom.dataset.unzoom }));
     const clear = e.target.closest('[data-clear]');
     if (clear) {
       if (clear.dataset.clear !== 'cache' && !confirm('Are you sure? This cannot be undone.')) return;

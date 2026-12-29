@@ -148,6 +148,8 @@ public sealed class Settings
     public List<string> AdBlockAllowList { get; set; } = [];
     /// <summary>Sites that may open popups by themselves ("Always allow" on the blocked-popup bar).</summary>
     public List<string> PopupAllowList { get; set; } = [];
+    /// <summary>Page zoom in percent, by site; sites at 100% aren't in it (<see cref="ZoomLevels"/>).</summary>
+    public SortedDictionary<string, int> SiteZoom { get; set; } = [];
     public bool RestoreSession { get; set; } = true;
     /// <summary>Look for a new Halcyon once a day, download it, and install it on closing (installed copies only).</summary>
     public bool AutoUpdate { get; set; } = true;
