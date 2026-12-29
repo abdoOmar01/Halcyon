@@ -81,7 +81,7 @@ Apart from the sites you visit, this is all that goes over the network:
 - If SmartScreen is on, Microsoft checks the addresses it can't check on your PC, and your downloads. You can turn this off too.
 - Once a day, an installed Halcyon asks GitHub whether there's a new version, and downloads it from there. You can turn this off too.
 - Once a week, Halcyon downloads the EasyList and EasyPrivacy filter lists from easylist.to.
-- The web engine, Microsoft Edge WebView2, updates itself through Windows. It sends Microsoft diagnostic data as set in Windows' own privacy settings.
+- The web engine, Microsoft Edge WebView2, updates itself through Windows, and Halcyon's menu tells you when a restart is needed to use the new version. It sends Microsoft diagnostic data as set in Windows' own privacy settings.
 
 ## Build it yourself
 

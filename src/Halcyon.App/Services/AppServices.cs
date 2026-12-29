@@ -59,6 +59,7 @@ internal static class AppServices
             AreBrowserExtensionsEnabled = false,
         };
         WebEnv = await CoreWebView2Environment.CreateAsync(null, AppPaths.WebData, options);
+        EngineUpdate.Watch(WebEnv);
     }
 
     public static void Shutdown()

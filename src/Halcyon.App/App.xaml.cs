@@ -10,8 +10,10 @@ public partial class App : Application
 {
     private SingleInstance? _instance;
     private const string AfterRestoreArg = "--after-restore=";
-    /// <summary>Started again by an update: all windows come back, whatever Settings say about reopening tabs.</summary>
+    /// <summary>Started again by an update, of Halcyon or the web engine: all windows come back, whatever Settings say about reopening tabs.</summary>
     private const string AfterUpdateArg = "--after-update";
+    /// <summary>Process ids, with commas between: what has to be gone before Halcyon starts.</summary>
+    private const string WaitForArg = "--wait-for=";
 
     /// <summary>Set when a backup is waiting to be restored: Halcyon starts again as it exits.</summary>
     private static bool _restartAfterExit;
@@ -26,12 +28,30 @@ public partial class App : Application
     /// <summary>This is the running browser, not a second launch that handed its link over.</summary>
     private static bool _isBrowser;
     private static bool _restartForUpdate;
+    private static bool _restartForEngine;
+    /// <summary>The old engine, when an update is why Halcyon restarts (see <see cref="EngineUpdate.ProcessId"/>).</summary>
+    private static int? _oldEngine;
 
     /// <summary>Closes every window, installs the downloaded update, and starts again with the same windows and tabs.</summary>
     internal static void RestartForUpdate()
     {
         _restartForUpdate = true;
+        _oldEngine = EngineUpdate.ProcessId();
         WindowManager.CloseAllKeepingSession();
+    }
+
+    /// <summary>The same, but only for a new version of the web engine: nothing to install.</summary>
+    internal static void RestartForEngine()
+    {
+        _restartForEngine = true;
+        _oldEngine = EngineUpdate.ProcessId();
+        WindowManager.CloseAllKeepingSession();
+    }
+
+    private static void WaitForExit(int pid, int milliseconds)
+    {
+        try { using var old = Process.GetProcessById(pid); old.WaitForExit(milliseconds); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { } // already gone
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -48,10 +68,9 @@ public partial class App : Application
         // Started by a restore: wait for the old Halcyon to finish closing (it holds the files and the single-instance channel).
         if (options.FirstOrDefault(a => a.StartsWith(AfterRestoreArg, StringComparison.Ordinal)) is { } after
             && int.TryParse(after[AfterRestoreArg.Length..], out var oldPid))
-        {
-            try { using var old = Process.GetProcessById(oldPid); old.WaitForExit(20_000); }
-            catch (ArgumentException) { } // already gone
-        }
+            WaitForExit(oldPid, 20_000);
+        foreach (var id in options.FirstOrDefault(a => a.StartsWith(WaitForArg, StringComparison.Ordinal))?[WaitForArg.Length..].Split(',') ?? [])
+            if (int.TryParse(id, out var pid)) WaitForExit(pid, 10_000);
 
         _instance = new SingleInstance();
         if (!_instance.IsFirst && SingleInstance.Forward(e.Args.Length > 0 ? e.Args : ["--new-window"]))
@@ -116,7 +135,9 @@ public partial class App : Application
         CrashReporter.BrowserEnded();
         if (_restartAfterExit && Environment.ProcessPath is { } exe)
             Process.Start(new ProcessStartInfo(exe, AfterRestoreArg + Environment.ProcessId) { UseShellExecute = false });
-        else if (_isBrowser) AppServices.Updater.InstallOnExit(_restartForUpdate, AfterUpdateArg);
+        else if (_restartForEngine && Environment.ProcessPath is { } same)
+            Process.Start(new ProcessStartInfo(same, [AfterUpdateArg, $"{WaitForArg}{Environment.ProcessId},{_oldEngine}"]) { UseShellExecute = false });
+        else if (_isBrowser) AppServices.Updater.InstallOnExit(_restartForUpdate, AfterUpdateArg, WaitForArg + _oldEngine);
         base.OnExit(e);
     }
 }

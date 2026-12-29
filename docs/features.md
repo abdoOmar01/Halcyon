@@ -82,6 +82,7 @@ The full list. For the short version, see the [README](../README.md).
 - **Default browser** (installed copies): Windows lists Halcyon under Default apps for web links and `.htm`/`.html` files, and Settings says whether it's the default. **Make default…** opens the right page of Windows Settings, because Windows only lets you make that choice yourself. Links from other apps can open websites and web pages saved on this PC, never Halcyon's own pages.
 - An installer that needs no administrator rights, next to the zips. Uninstalling keeps your bookmarks, history and passwords.
 - Installed copies look for a new version on GitHub once a day and download it in the background. A dot on the menu button says it's ready: **Restart to update** brings back every window and tab, or it goes in when you close Halcyon. There's a switch and a **Check now** button in Settings (`Services/Updater.cs`).
+- The web engine updates itself through Windows, but a running Halcyon stays on the version it started with. When a newer one is there, the same dot appears and the menu offers **Restart to update the web engine** (`Services/EngineUpdate.cs`). The restart waits until the old engine is gone, or the new Halcyon would share it.
 
 ## Settings
 
