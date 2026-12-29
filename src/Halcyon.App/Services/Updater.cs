@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Halcyon.Core;
 using Velopack;
 using Velopack.Exceptions;
-using Velopack.Sources;
 
 namespace Halcyon.App.Services;
 
@@ -43,7 +42,7 @@ internal sealed partial class Updater : ObservableObject
 
     public Updater()
     {
-        var manager = TestSource is null ? new UpdateManager(new GithubSource(Repository, null, false)) : new UpdateManager(TestSource);
+        var manager = TestSource is null ? new UpdateManager(new ReleaseSource(Repository)) : new UpdateManager(TestSource);
         if (!manager.IsInstalled || manager.IsPortable) return;
         _manager = manager;
         State = UpdateState.Idle;
@@ -89,7 +88,8 @@ internal sealed partial class Updater : ObservableObject
             Version = null;
             Error = ex switch
             {
-                HttpRequestException or TaskCanceledException => "Couldn't reach GitHub.",
+                HttpRequestException { StatusCode: { } code } => $"GitHub couldn't answer right now ({(int)code}). Try again later.",
+                HttpRequestException or TaskCanceledException => "Couldn't reach GitHub. Is this PC online?",
                 ChecksumFailedException => "The download was damaged, so it wasn't used.",
                 AcquireLockFailedException => "Another update is already running.",
                 _ => ex.Message,
