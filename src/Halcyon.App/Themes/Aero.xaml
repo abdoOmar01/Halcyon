@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:i="clr-namespace:Halcyon.App.Interop">
 
     <!-- ============ Icons (24x24 grid, stroked) ============ -->
     <Geometry x:Key="IconBack">M 4,12 L 12,4 L 12,9 L 20,9 L 20,15 L 12,15 L 12,20 Z</Geometry>
@@ -297,6 +298,16 @@
                             <Setter TargetName="face" Property="Opacity" Value="0.8"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="root" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                        <!-- The same for the maximize button on Windows 11, which gets no mouse input from WPF -->
+                        <Trigger Property="i:SnapLayouts.IsHot" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value><DropShadowEffect Color="{DynamicResource GlowColor}" BlurRadius="12" ShadowDepth="0"/></Setter.Value>
+                            </Setter>
+                            <Setter TargetName="face" Property="Opacity" Value="0.8"/>
+                        </Trigger>
+                        <Trigger Property="i:SnapLayouts.IsDown" Value="True">
                             <Setter TargetName="root" Property="Opacity" Value="0.85"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
