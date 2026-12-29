@@ -127,11 +127,11 @@ internal sealed partial class BrowserTab
     }
 
     /// <summary>Called when a navigation finishes. True if it was a failed upgrade, now showing the warning instead.</summary>
-    private bool HandleUpgradeCompleted(CoreWebView2NavigationCompletedEventArgs e)
+    private bool HandleUpgradeCompleted(CoreWebView2NavigationCompletedEventArgs e, bool stayed)
     {
         if (_upgrade is not { } up || e.NavigationId != up.NavigationId) return false;
         StopUpgrade();
-        if (e.IsSuccess || !FallsBack(e.WebErrorStatus)) return false;
+        if (e.IsSuccess || stayed || !FallsBack(e.WebErrorStatus)) return false; // stayed: the secure version was a download
         Post(() => ShowInsecureWarning(up.From));
         return true;
     }

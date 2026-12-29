@@ -307,7 +307,7 @@ internal sealed partial class BrowserTab : ObservableObject
         core.NavigationStarting += (_, e) => // after the one above, which may cancel it
         {
             if (e.Cancel) return;
-            _leaving = e.NavigationId;
+            _leaving = _newest = e.NavigationId;
             AllowDevTools(e.Uri);
         };
         // Halcyon's pages are never shown inside a frame, so no website can frame one to trick you into clicking it.
@@ -316,7 +316,7 @@ internal sealed partial class BrowserTab : ObservableObject
         var view = View!;
         core.ContentLoading += (_, e) =>
         {
-            if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
+            if (e.NavigationId == _leaving) LeftPage(); // another document is here now
             if (core.Source is not ("about:blank" or "")) _hadPage = true;
             ZoomForPage(core.Source);
             SetBackground(view, core.Source);
@@ -380,6 +380,7 @@ internal sealed partial class BrowserTab : ObservableObject
 
     /// <summary>The navigation under way, until its document takes over or it ends without one (a download, a stop).</summary>
     private ulong? _leaving;
+    private ulong _newest;
     private readonly List<(string Page, string Json)> _held = [];
 
     /// <summary>
@@ -409,10 +410,33 @@ internal sealed partial class BrowserTab : ObservableObject
         if (Core is { } core) core.Settings.AreDevToolsEnabled = InternalPages.PageName(url) != "passwords";
     }
 
+    /// <summary>What was blocked on the page that's being left, in case it stays.</summary>
+    private int _blockedBefore;
+
+    /// <summary>Another document has taken over: what was known about the last page doesn't count any more.</summary>
+    private void LeftPage()
+    {
+        _leaving = null;
+        _held.Clear();
+        DialogCount = 0;
+        DialogsBlocked = false;
+        BlockedPopups = null;
+        HasLoginForm = false;
+        HasNewPasswordField = false;
+        AutoFillDone = false;
+        IsReaderable = false;
+    }
+
+    /// <summary>The navigation ended without a document (a download, a stop, an empty answer): the page is still there.</summary>
     private void StayedOnPage()
     {
         _leaving = null;
-        if (Core is { } core) AllowDevTools(core.Source);
+        BlockedCount += _blockedBefore;
+        if (Core is { } core)
+        {
+            AllowDevTools(core.Source);
+            if (Uri.TryCreate(core.Source, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") Host = u.Host;
+        }
         var held = _held.ToList();
         _held.Clear();
         foreach (var (page, json) in held) PostToPage(page, json);
@@ -586,19 +610,15 @@ internal sealed partial class BrowserTab : ObservableObject
         // The first navigation to start after a history Load (or a restore) is that load.
         if (NavHistory.AwaitingLoad && _historyLoadNavigationId == 0) _historyLoadNavigationId = e.NavigationId;
         _downloadInNavigation = false;
-        if (!e.IsRedirected) { DialogCount = 0; DialogsBlocked = false; }
+        // What belongs to the page itself goes when the next one arrives (LeftPage): this may turn out to be a download.
         if (!e.IsRedirected)
         {
-            BlockedPopups = null;
-            HasLoginForm = false;
-            HasNewPasswordField = false;
-            AutoFillDone = false;
             if (PendingLogin is { Generated: false } offer && DateTime.UtcNow - offer.At > TimeSpan.FromMinutes(5)) PendingLogin = null;
+            _blockedBefore = _leaving is null ? BlockedCount : _blockedBefore + BlockedCount;
+            BlockedCount = 0;
         }
-        IsReaderable = false;
         IsLoading = true;
         _topNavigationUrl = e.Uri;
-        if (!e.IsRedirected) BlockedCount = 0;
         if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
         {
             Host = u.Host;
@@ -807,6 +827,9 @@ internal sealed partial class BrowserTab : ObservableObject
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         IsLoading = false;
+        // A page that fails to load still gets a document (an empty one, for the error page). Without one, nothing went wrong.
+        var stayed = e.NavigationId == _leaving
+                     && e.WebErrorStatus is CoreWebView2WebErrorStatus.ConnectionAborted or CoreWebView2WebErrorStatus.OperationCanceled;
         if (e.NavigationId == _leaving) StayedOnPage();
         PerfLog.Stage(this, "loaded");
         var core = Core;
@@ -818,7 +841,7 @@ internal sealed partial class BrowserTab : ObservableObject
             _ = FinishHistoryLoadAsync(core);
         }
         // else: an older navigation finishing while the remembered page loads; wait for ours.
-        if (HandleUpgradeCompleted(e)) return; // the secure version failed: the warning page is on its way
+        if (HandleUpgradeCompleted(e, stayed)) return; // the secure version failed: the warning page is on its way
         if (e.IsSuccess && Uri.TryCreate(core.Source, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && !IsInternal
             && !IsShowingInsecureWarning(core.Source) && !_crashPageShown)
         {
@@ -826,6 +849,7 @@ internal sealed partial class BrowserTab : ObservableObject
             _ = ProbeReaderAsync();
         }
         if (e.IsSuccess) _ = CaptureAfterSettleAsync();
+        else if (stayed && _hadPage) { }
         else if (_enginePagesFor is not null) { } // the engine is showing its own page (SmartScreen's warning)
         else if (e.WebErrorStatus == CoreWebView2WebErrorStatus.Unknown && AppServices.Settings.Current.SmartScreen && !_downloadInNavigation
                  && (_topNavigationUrl ?? core.Source) is { } blocked && blocked.StartsWith("http", StringComparison.OrdinalIgnoreCase))
@@ -851,8 +875,9 @@ internal sealed partial class BrowserTab : ObservableObject
         if (status == CoreWebView2WebErrorStatus.ConnectionAborted)
         {
             // Also what a download looks like, when it's the first thing in a tab: the engine says so just after this.
+            var failed = _newest;
             await Task.Delay(300);
-            if (_downloadInNavigation || IsLoading) return;
+            if (_downloadInNavigation || IsLoading || _newest != failed) return; // the last one: another page is here by now
         }
         if (Core is not { } core) return;
         var html = ErrorPage.Build(status, url);
