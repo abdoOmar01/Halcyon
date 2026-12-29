@@ -287,11 +287,13 @@ internal sealed partial class BrowserTab : ObservableObject
         // Halcyon's pages are never shown inside a frame, so no website can frame one to trick you into clicking it.
         core.FrameNavigationStarting += (_, e) => { if (InternalPages.IsInternal(e.Uri)) e.Cancel = true; };
         core.NavigationCompleted += OnNavigationCompleted;
+        var view = View!;
         core.ContentLoading += (_, e) =>
         {
             if (e.NavigationId == _leaving) { _leaving = null; _held.Clear(); } // another document is here now
             if (core.Source is not ("about:blank" or "")) _hadPage = true;
             ZoomForPage(core.Source);
+            SetBackground(view, core.Source);
             AllowDevTools(core.Source);
             OnContentLoading(e);
         };
@@ -310,7 +312,6 @@ internal sealed partial class BrowserTab : ObservableObject
             else if (!TakeBackgroundClick(e)) VaultService.OnPageMessage(this, e); // websites can only report their own login forms
         };
         core.FrameCreated += (_, e) => WatchFrame(e.Frame);
-        var view = View!;
         core.ProcessFailed += (_, e) => OnProcessFailed(view, e); // BrowserTab.Crashes.cs
         view.ZoomFactorChanged += (_, _) => OnZoomFactorChanged(view); // BrowserTab.Zoom.cs
         core.DownloadStarting += (_, _) =>
@@ -364,6 +365,16 @@ internal sealed partial class BrowserTab : ObservableObject
         if (page is null || Core is not { } core) return;
         if (_leaving is not null) { _held.Add((page, json)); return; }
         if (InternalPages.PageName(core.Source) == page) core.PostWebMessageAsJson(json);
+    }
+
+    /// <summary>
+    /// What's behind a page that sets no background: white, as websites expect, or their black text would be on the theme's
+    /// colour. Halcyon's own pages let the window show through until they're drawn, so they don't flash white.
+    /// </summary>
+    private static void SetBackground(WebView2 view, string url)
+    {
+        var color = InternalPages.IsInternal(url) ? System.Drawing.Color.Transparent : System.Drawing.Color.White;
+        if (view.DefaultBackgroundColor.ToArgb() != color.ToArgb()) view.DefaultBackgroundColor = color;
     }
 
     /// <summary>Not on the Passwords page: with the vault open, their console could read every password at once.</summary>
