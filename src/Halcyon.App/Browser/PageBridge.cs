@@ -286,7 +286,10 @@ internal static class PageBridge
                     version = typeof(PageBridge).Assembly.GetName().Version?.ToString(3),
                     engine = AppServices.WebEnv.BrowserVersionString,
                     dataFolder = AppPaths.Root,
+                    errors = CrashReporter.Info(),
                 };
+            case "errors.show": CrashReporter.Show(); return true;
+            case "errors.delete": CrashReporter.Delete(); return CrashReporter.Info();
             case "update.get": return UpdateInfo();
             case "update.check":
                 _ = AppServices.Updater.CheckAsync();

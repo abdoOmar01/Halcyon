@@ -34,6 +34,12 @@ body:
       placeholder: Windows 11 25H2
     validations:
       required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: If Halcyon crashed, choose "show" next to Error log at the bottom of Settings and paste the last entry. It has no web addresses or typed text in it.
+      render: text
   - type: dropdown
     id: edge
     attributes:

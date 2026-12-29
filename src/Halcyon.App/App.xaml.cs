@@ -40,6 +40,7 @@ public partial class App : Application
         // A separate profile (data, engine profile, vault, session), run alongside the normal one: for testing.
         if (Environment.GetEnvironmentVariable("HALCYON_DATA_DIR") is { Length: > 0 } dataDir)
             Halcyon.Core.AppPaths.Root = System.IO.Path.GetFullPath(dataDir);
+        CrashReporter.Start();
 
         // Windows opening a link: nothing in it may pass for one of the options below.
         var options = LinkArgument.IsLink(e.Args) ? [] : e.Args;
@@ -87,12 +88,14 @@ public partial class App : Application
         }
 
         _isBrowser = true;
+        if (_instance.IsFirst) CrashReporter.BrowserStarted(); // not next to one that hangs: that one is still running
         WindowManager.Start(LinkArgument.From(e.Args), restoreAnyway: options.Contains(AfterUpdateArg), mayWelcome: !LinkArgument.IsLink(e.Args));
         _instance.Listen(OnLaunchedAgain);
         SessionEnding += (_, _) => // Windows signing out or shutting down
         {
             WindowManager.SaveNow();
             AppServices.Updater.WindowsIsEnding();
+            CrashReporter.BrowserEnded(); // Windows may not wait for the rest
         };
         _ = AppServices.AdBlock.LoadAndRefreshAsync();
         AppServices.Updater.Start();
@@ -110,6 +113,7 @@ public partial class App : Application
         if (_isBrowser) VaultService.ClearCopied();
         _instance?.Dispose();
         AppServices.Shutdown();
+        CrashReporter.BrowserEnded();
         if (_restartAfterExit && Environment.ProcessPath is { } exe)
             Process.Start(new ProcessStartInfo(exe, AfterRestoreArg + Environment.ProcessId) { UseShellExecute = false });
         else if (_isBrowser) AppServices.Updater.InstallOnExit(_restartForUpdate, AfterUpdateArg);

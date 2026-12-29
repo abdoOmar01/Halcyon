@@ -377,9 +377,24 @@
   $('updateCheck').addEventListener('click', () => refreshUpdate('update.check'));
   $('updateRestart').addEventListener('click', () => halcyon.call('update.restart'));
 
+  function drawErrors({ count, last }) {
+    $('errors').innerHTML = !count ? 'Error log: nothing recorded'
+      : `Error log: ${count} ${count === 1 ? 'entry' : 'entries, last'} on ${new Date(last).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
+        — <a href="#" data-errors="show">show</a> · <a href="#" data-errors="delete">delete</a><br>
+        It stays on this PC, and has no web addresses or typed text in it. You can attach it when you report a problem.`;
+  }
+  document.addEventListener('click', async (e) => {
+    const what = e.target.closest('[data-errors]')?.dataset.errors;
+    if (!what) return;
+    e.preventDefault();
+    if (what === 'show') halcyon.call('errors.show');
+    else drawErrors(await halcyon.call('errors.delete'));
+  });
+
   halcyon.call('about').then((a) => {
     $('about').innerHTML = `Version ${halcyon.esc(a.version)} · Engine: Microsoft Edge WebView2 ${halcyon.esc(a.engine)}<br>
-      Data folder: <code>${halcyon.esc(a.dataFolder)}</code> — <a href="#" id="openData">open</a>`;
+      Data folder: <code>${halcyon.esc(a.dataFolder)}</code> — <a href="#" id="openData">open</a><br><span id="errors"></span>`;
+    drawErrors(a.errors);
     $('openData').addEventListener('click', (e) => { e.preventDefault(); halcyon.call('openDataFolder'); });
   });
 </script>

@@ -97,9 +97,9 @@ Halcyon is WPF on .NET 10, with WebView2 (Chromium) for the pages. The [develope
 
 ## Roadmap
 
-1. **Easy to install and keep up to date:** signed builds, winget, a local crash log
+1. **Easy to install and keep up to date:** signed builds, winget
 2. **Daily-driver polish:** dragging tabs between windows, Snap Layouts, remembered zoom, tab search, accessibility
-3. **Privacy depth:** fuller filter-list support and an outside review of the password vault
+3. **Privacy depth:** fuller filter-list support
 
 Halcyon has no extensions or sync yet. The details are in the [milestones](../../milestones) and [issues](../../issues).
 

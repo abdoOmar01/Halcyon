@@ -28,6 +28,7 @@ internal sealed partial class BrowserTab
     private void OnProcessFailed(WebView2 view, CoreWebView2ProcessFailedEventArgs e)
     {
         if (view != View) return; // from a view this tab has already replaced
+        CrashReporter.EngineFailed(e);
         switch (e.ProcessFailedKind)
         {
             case CoreWebView2ProcessFailedKind.BrowserProcessExited:
@@ -113,6 +114,7 @@ internal sealed partial class BrowserTab
             if (page is null) { core.Reload(); return; }
             using var process = System.Diagnostics.Process.GetProcessById(page.ProcessInfo.ProcessId);
             _reloadAsked = true;
+            CrashReporter.PageWillEnd();
             process.Kill();
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or COMException or System.ComponentModel.Win32Exception)

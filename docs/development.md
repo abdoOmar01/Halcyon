@@ -82,6 +82,8 @@ tests/Halcyon.Core.Tests/
 
 ## Debugging
 
+Errors nobody handled, engine failures and sudden stops are in `crash-log.txt` in the data folder (`CrashReporter`). Error messages are left out of it on purpose: they can contain addresses or typed text. Never add them, or anything else a page or person supplied. While Halcyon runs there's also an empty file called `running`: if it's still there at the next start, Halcyon was gone without closing.
+
 These environment variables each take a file path and write a log there:
 
 | Variable | Logs |
