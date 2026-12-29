@@ -154,7 +154,7 @@ public partial class MainWindow : Window
     private void UpdateWindowState()
     {
         var maximized = WindowState == WindowState.Maximized;
-        Frame.Padding = maximized && _beforeFullScreen is null ? Dwm.MaximizedInset(this) : new Thickness(0);
+        Frame.Padding = !maximized ? new Thickness(0) : _beforeFullScreen is null ? Dwm.MaximizedInset(this) : Dwm.FullScreenInset(this);
     }
 
     private void SetFullScreen(bool full)
@@ -168,7 +168,7 @@ public partial class MainWindow : Window
             WindowStyle = WindowStyle.None;
             if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal; // re-maximize to cover the taskbar
             WindowState = WindowState.Maximized;
-            Frame.Padding = new Thickness(0);
+            UpdateWindowState();
         }
         else if (!full && _beforeFullScreen is { } prev)
         {

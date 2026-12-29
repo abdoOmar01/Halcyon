@@ -17,6 +17,23 @@ internal static partial class Dwm
     [StructLayout(LayoutKind.Sequential)]
     private struct Margins { public int Left, Right, Top, Bottom; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bounds { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public Bounds Monitor, Work; public uint Flags; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(IntPtr hwnd, out Bounds bounds);
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -55,6 +72,20 @@ internal static partial class Dwm
         var px = GetSystemMetricsForDpi(32 /*SM_CXSIZEFRAME*/, dpi) + GetSystemMetricsForDpi(92 /*SM_CXPADDEDBORDER*/, dpi);
         var dip = px * 96.0 / dpi;
         return new Thickness(dip);
+    }
+
+    /// <summary>
+    /// The same in full screen, measured: the system's numbers can be a pixel off, which would show as a line around the page.
+    /// </summary>
+    public static Thickness FullScreenInset(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).EnsureHandle();
+        var monitor = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetWindowRect(hwnd, out var w) || !GetMonitorInfo(MonitorFromWindow(hwnd, 2 /*MONITOR_DEFAULTTONEAREST*/), ref monitor))
+            return MaximizedInset(window);
+        var (m, scale) = (monitor.Monitor, VisualTreeHelper.GetDpi(window).DpiScaleX);
+        double Over(int px) => Math.Max(0, px) / scale;
+        return new Thickness(Over(m.Left - w.Left), Over(m.Top - w.Top), Over(w.Right - m.Right), Over(w.Bottom - m.Bottom));
     }
 
     /// <summary>Windows 11 22H2+ supports DWMWA_SYSTEMBACKDROP_TYPE.</summary>
