@@ -65,7 +65,7 @@ Get the latest version from [**Releases**](../../releases/latest). They all hold
 |---|---|
 | **`Halcyon-x.y.z-Setup.exe`** | You're not sure. Installs with a double-click, no administrator needed, and keeps itself up to date. |
 | `Halcyon-x.y.z-win-x64.zip` (~60 MB) | You'd rather not install anything. Unzip it and run `Halcyon.exe`. |
-| `Halcyon-x.y.z-win-x64-small.zip` (~2 MB) | The same, if you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). |
+| `Halcyon-x.y.z-win-x64-small.zip` (~3.5 MB) | The same, if you already have the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). |
 
 - **"Windows protected your PC"?** The builds aren't code-signed yet. Choose **More info → Run anyway**.
 - **Updates:** an installed Halcyon downloads new versions in the background and puts them in when you restart or close it. You can turn this off in Settings. With a zip, close Halcyon and replace the folder with the new one, keeping `Pages` and `Filters` next to `Halcyon.exe`.

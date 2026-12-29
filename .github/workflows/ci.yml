@@ -24,3 +24,7 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release --no-build
+
+      - name: A page that closes itself closes only its tab
+        shell: pwsh
+        run: tests/page-close.ps1 src/Halcyon.App/bin/Release/net10.0-windows/Halcyon.exe

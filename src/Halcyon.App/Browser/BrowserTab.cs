@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -164,7 +165,31 @@ internal sealed partial class BrowserTab : ObservableObject
     }
 
     /// <summary>Starts the engine for a view that's in the visual tree: a private window's views get the in-memory profile.</summary>
-    public static Task StartEngineAsync(WebView2 view, bool isPrivate)
+    public static async Task StartEngineAsync(WebView2 view, bool isPrivate)
+    {
+        await EnsureEngineAsync(view, isPrivate);
+        LetPagesCloseOnlyTheirTab(view);
+    }
+
+    /// <summary>
+    /// When a page closes itself, the WebView2 control closes the whole window it's in, before Halcyon hears of it. There's no
+    /// setting for that, so its own handler is taken off, and WindowCloseRequested (in <see cref="Configure"/>) closes the tab.
+    /// If a new WebView2 package names these differently, tests/page-close.ps1 fails.
+    /// </summary>
+    private static void LetPagesCloseOnlyTheirTab(WebView2 view)
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        try
+        {
+            if (view.CoreWebView2 is { } core
+                && typeof(WebView2).GetField("m_webview2Base", hidden)?.GetValue(view) is { } inner
+                && inner.GetType().GetMethod("CoreWebView2_WindowCloseRequested", hidden) is { } closesWindow)
+                core.WindowCloseRequested -= closesWindow.CreateDelegate<EventHandler<object>>(inner);
+        }
+        catch (InvalidOperationException) { } // the tab was closed while its engine started
+    }
+
+    private static Task EnsureEngineAsync(WebView2 view, bool isPrivate)
     {
         if (!isPrivate) return view.EnsureCoreWebView2Async(AppServices.WebEnv);
         // Same browser process, but an in-memory profile: cookies, cache and storage vanish with the last private tab.
@@ -260,7 +285,7 @@ internal sealed partial class BrowserTab : ObservableObject
         core.DocumentTitleChanged += OnTitleChanged;
         core.FaviconChanged += async (_, _) => await LoadFaviconAsync();
         core.NewWindowRequested += (_, e) => OnNewWindowRequested(e); // popup blocking (BrowserTab.Popups.cs)
-        core.WindowCloseRequested += (_, _) => CloseRequested?.Invoke(this);
+        core.WindowCloseRequested += (_, _) => Post(() => CloseRequested?.Invoke(this)); // not from inside the engine's event: closing disposes the view
         core.IsDocumentPlayingAudioChanged += (_, _) => IsAudible = core.IsDocumentPlayingAudio;
         core.IsMutedChanged += (_, _) => IsMuted = core.IsMuted;
         core.ContainsFullScreenElementChanged += (_, _) => FullScreenChanged?.Invoke(this, core.ContainsFullScreenElement);
