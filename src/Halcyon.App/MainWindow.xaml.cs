@@ -118,6 +118,18 @@ public partial class MainWindow : Window
         && b.Top >= SystemParameters.VirtualScreenTop - 10
         && b.Top + 40 < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
 
+    internal IReadOnlyList<BrowserTab> Tabs => _vm.Tabs;
+    internal void CloseIfUnused(BrowserTab tab) => _vm.CloseIfUnused(tab);
+
+    /// <summary>Goes to one of this window's tabs, and brings the window to the front.</summary>
+    internal void ShowTab(BrowserTab tab)
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this); // maximized again, if it was
+        if (!IsActive) Activate();
+        _vm.Activate(tab);
+        if (!_vm.IsTabOverviewOpen) FocusContent();
+    }
+
     /// <summary>Another launch of Halcyon forwarded a URL (or nothing): open it here and come to the front.</summary>
     internal void HandleExternalLaunch(string? url)
     {
@@ -533,7 +545,7 @@ public partial class MainWindow : Window
 
     private void Omnibox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        switch (e.Key)
+        switch (e.Key == Key.System && e.SystemKey == Key.Enter ? Key.Enter : e.Key) // with Alt it comes as a system key
         {
             case Key.Enter:
             {
@@ -546,6 +558,7 @@ public partial class MainWindow : Window
                 else if (choice is not null) text = choice.Url;
                 CloseSuggestions();
                 _omniboxEdited = false;
+                if (!alt && text == choice?.Url && SwitchTo(choice)) { e.Handled = true; break; }
                 if (alt) _vm.OpenTab(Halcyon.Core.Omnibox.Resolve(text, AppServices.Settings.Current.SearchTemplate) ?? "about:blank");
                 else _vm.Navigate(text);
                 _vm.SelectedTab?.View?.Focus();
@@ -595,11 +608,20 @@ public partial class MainWindow : Window
         FocusOmnibox();
     }
 
+    /// <summary>For a "Switch to tab" row. False for any other, or if that tab has been closed: then its address opens here.</summary>
+    private bool SwitchTo(SuggestionItem item)
+    {
+        if (item.Tab is null) return false;
+        SyncOmnibox(); // this window may stay open behind the other one: no half-typed search in it
+        return WindowManager.SwitchTo(item.Tab, _vm.SelectedTab);
+    }
+
     private void SuggestList_Click(object sender, MouseButtonEventArgs e)
     {
         if ((e.OriginalSource as FrameworkElement)?.DataContext is not SuggestionItem item) return;
         CloseSuggestions();
         _omniboxEdited = false;
+        if (SwitchTo(item)) return;
         _vm.Navigate(item.Url);
         _vm.SelectedTab?.View?.Focus();
     }
@@ -611,6 +633,7 @@ public partial class MainWindow : Window
 
     private void ShowFind()
     {
+        if (_vm.IsTabOverviewOpen) { Overview.FocusSearch(); return; }
         if (_vm.SelectedTab?.Core is not { } core) return;
         if (_find != core.Find)
         {

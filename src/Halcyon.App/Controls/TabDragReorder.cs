@@ -33,6 +33,9 @@ internal sealed class TabDragReorder
     /// <summary>True right after a drag ended, so the caller can skip the click it would otherwise see.</summary>
     public bool JustDragged { get; private set; }
 
+    /// <summary>False while the list doesn't show every tab: there's no telling where between the hidden ones a tab would go.</summary>
+    public Func<bool>? CanDrag { get; init; }
+
     /// <param name="move">Moves the tab to an index in the tab list; returns whether it moved.</param>
     public TabDragReorder(ItemsControl list, Func<BrowserTab, int, bool> move, bool horizontalOnly)
     {
@@ -48,7 +51,7 @@ internal sealed class TabDragReorder
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
         JustDragged = false;
-        _tab = TabFrom(e.OriginalSource);
+        _tab = CanDrag?.Invoke() == false ? null : TabFrom(e.OriginalSource);
         _start = e.GetPosition(_list);
     }
 

@@ -83,10 +83,20 @@ internal static class PageBridge
             case "suggest":
             {
                 var text = Str(a, "text");
-                var rows = SuggestionBuilder.Local(text);
+                var rows = SuggestionBuilder.Local(text, tab);
                 if (a["web"]?.GetValue<bool>() == true && rows.Count > 0)
                     rows = SuggestionBuilder.Merge(rows, SuggestionBuilder.Web(text, await SuggestService.GetAsync(text, CancellationToken.None)));
-                return rows.Take(SuggestionBuilder.MaxRows).Select(s => new { text = s.Text, detail = s.Detail, url = s.Url, kind = s.Kind }).ToList();
+                return rows.Take(SuggestionBuilder.MaxRows).Select(s => new { text = s.Text, detail = s.Detail, url = s.Url, kind = s.Kind, tab = s.Tab?.Id }).ToList();
+            }
+
+            // A "Switch to tab" row. Only tabs this one may find; if it has been closed since, its address opens here.
+            case "tab.switch":
+            {
+                if (page != "newtab") throw new InvalidOperationException("Only the New Tab page can do that.");
+                var id = Long(a, "id");
+                if (WindowManager.TabsInReach(tab).FirstOrDefault(t => t.Id == id) is { } open && WindowManager.SwitchTo(open, tab)) return true;
+                if (Omnibox.Resolve(Str(a, "url"), settings.Current.SearchTemplate) is { } address) tab.Navigate(address);
+                return false;
             }
 
             case "topSites":

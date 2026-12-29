@@ -9,7 +9,7 @@ The full list. For the short version, see the [README](../README.md).
 - Pinned tabs (right-click → Pin tab): kept first, shown as small icon-only tabs (with a pin badge in the Tab Overview), and remembered across restarts
 - Two tab layouts (Settings → Tab layout):
   - **Classic:** tab strip in the title bar.
-  - **Compact:** a single top bar. The Halcyon orb (or Ctrl+Shift+A) opens the **Tab Overview**: every tab as a glass card with a page snapshot. Clicking a card zooms it to fill the window.
+  - **Compact:** a single top bar. The Halcyon orb (or Ctrl+Shift+A) opens the **Tab Overview**: every tab as a glass card with a page snapshot. Clicking a card zooms it to fill the window. Typing shows only the tabs that match.
 - Back/forward history per tab survives restarts and Ctrl+Shift+T (WebView2 can't restore history, so Halcyon keeps its own copy: `Halcyon.Core/TabHistory.cs`, unit-tested). While Halcyon runs, Back/Forward use the browser's own history. After a restart, stepping past it loads the remembered page and trims the browser's list to match.
 - Multiple windows (Ctrl+N). Every window is saved a couple of seconds after any change, so a crash or power cut loses almost nothing; windows reopen where they were, maximized or not.
 - Crash recovery: a page that crashes is reloaded once, and if it crashes again within a minute you get a "This page crashed" page instead of a loop. A page that stops responding asks whether to wait or reload. If the whole web engine stops, every window gets its tabs back with their history, and downloads that were running are marked as failed (`BrowserTab.Crashes.cs`, `WindowManager.EngineExited`).
@@ -22,7 +22,8 @@ The full list. For the short version, see the [README](../README.md).
 
 - New Tab tiles: your bookmarks and most visited sites, each with the site's own icon on a glossy orb. The icons come from the ones already saved for tabs, so nothing is fetched for them. A site without one gets its first letter (W for `en.wikipedia.org`).
 - Page zoom is remembered for each site, however you zoom: menu, keyboard or Ctrl+wheel. The address bar shows the level when it isn't 100%, and a click on it goes back to 100%. Settings → Look & feel lists the sites with their own level. What you change in a private window isn't saved (`Browser/BrowserTab.Zoom.cs`, `Halcyon.Core/ZoomLevels.cs`).
-- Omnibox: tells URLs from searches, suggests from history and bookmarks, Ctrl+Enter for `www.….com`, Alt+Enter for a new tab
+- Omnibox: tells URLs from searches, suggests from open tabs, history and bookmarks, Ctrl+Enter for `www.….com`, Alt+Enter for a new tab
+- **Switch to tab:** open tabs that match what you type, by title or address, are offered in the address bar and the New Tab search box, whichever normal window they're in. Words can be in any order. A private window only finds its own tabs, and no other window finds those. An empty New Tab page you searched from closes when you switch. The titles are compared on your PC (`Halcyon.Core/TabSearch.cs`).
 - Search suggestions from your search engine (Google, Bing, DuckDuckGo or Brave; Startpage has none) in the address bar and the New Tab search box. What you type is sent to the engine, so there's a switch for it in Settings.
 - On the New Tab page the toolbar's address box steps aside: the page's own search box takes over (Ctrl+L focuses it), and the empty bar still drags the window.
 
@@ -130,5 +131,5 @@ Halcyon doesn't restyle websites' own designs, because overriding their CSS brea
 | F5, Ctrl+R / Ctrl+F5 | Reload / reload without cache |
 | Ctrl+D, Ctrl+H, Ctrl+J, Ctrl+Shift+O | Bookmark, history, downloads, bookmarks |
 | Ctrl+F / F3, F9 | Find in page, reader view |
-| Ctrl+Shift+A | Tab Overview (arrows, Enter to open, Delete to close, Esc to go back) |
+| Ctrl+Shift+A | Tab Overview (type to search, arrows, Enter to open, Delete to close, Esc to go back) |
 | Ctrl+P, Ctrl +/−/0, F12 | Print, zoom, dev tools |

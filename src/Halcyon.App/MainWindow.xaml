@@ -768,6 +768,9 @@
                                     <DataTrigger Binding="{Binding Kind}" Value="url">
                                         <Setter TargetName="icon" Property="Data" Value="{StaticResource IconGlobe}"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="tab">
+                                        <Setter TargetName="icon" Property="Data" Value="{StaticResource IconTab}"/>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Kind}" Value="bookmark">
                                         <Setter TargetName="icon" Property="Data" Value="{StaticResource IconStar}"/>
                                     </DataTrigger>

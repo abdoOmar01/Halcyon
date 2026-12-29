@@ -23,7 +23,8 @@ internal interface IBrowserShell
     void OnDownloadStarted(DownloadItem item);
 }
 
-internal sealed record SuggestionItem(string Text, string Detail, string Url, string Kind);
+/// <param name="Tab">The open tab to switch to; null for rows that open an address.</param>
+internal sealed record SuggestionItem(string Text, string Detail, string Url, string Kind, BrowserTab? Tab = null);
 
 internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, IDisposable
 {
@@ -163,6 +164,12 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         if (!Tabs.Contains(tab)) return;
         SelectedTab = tab;
         LeaveTabOverview();
+    }
+
+    /// <summary>You searched from an empty New Tab page and went to another tab: it has done its job. Closing the only tab would close the window.</summary>
+    public void CloseIfUnused(BrowserTab tab)
+    {
+        if (Tabs.Count > 1 && tab.IsUnusedNewTab) RemoveTab(tab);
     }
 
     /// <summary>A command opened or picked a tab while the Tab Overview is up: go to it rather than leaving it behind the cards.</summary>
@@ -501,12 +508,12 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
 
     private CancellationTokenSource? _webSuggest;
 
-    /// <summary>History and bookmarks at once; the search engine's suggestions slot in after the first row a moment later.</summary>
+    /// <summary>Open tabs, history and bookmarks at once; the search engine's suggestions slot in a moment later.</summary>
     public void UpdateSuggestions(string text)
     {
         _webSuggest?.Cancel();
         Suggestions.Clear();
-        foreach (var item in SuggestionBuilder.Local(text)) Suggestions.Add(item);
+        foreach (var item in SuggestionBuilder.Local(text, SelectedTab)) Suggestions.Add(item);
         if (Suggestions.Count == 0) return;
         _webSuggest = new CancellationTokenSource();
         _ = AddWebSuggestionsAsync(text, _webSuggest.Token);
@@ -521,7 +528,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
             if (ct.IsCancellationRequested || Suggestions.Count == 0) return;
             // Insert (rather than rebuild) so the highlighted row stays highlighted.
             var seen = Suggestions.Select(s => s.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var at = 1;
+            var at = SuggestionBuilder.WebIndex(Suggestions);
             foreach (var row in web.Where(r => seen.Add(r.Url))) Suggestions.Insert(at++, row);
             while (Suggestions.Count > SuggestionBuilder.MaxRows) Suggestions.RemoveAt(Suggestions.Count - 1);
         }

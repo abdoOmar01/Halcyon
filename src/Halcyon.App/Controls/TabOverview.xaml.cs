@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Halcyon.App.Browser;
+using Halcyon.Core;
 
 namespace Halcyon.App.Controls;
 
@@ -28,6 +29,11 @@ public partial class TabOverview : UserControl
     public static readonly DependencyProperty NewCardHeightProperty =
         DependencyProperty.Register(nameof(NewCardHeight), typeof(double), typeof(TabOverview), new PropertyMetadata(220.0));
 
+    /// <summary>Something is typed in the search box, so only the tabs that match are shown.</summary>
+    public static readonly DependencyProperty IsSearchingProperty =
+        DependencyProperty.Register(nameof(IsSearching), typeof(bool), typeof(TabOverview), new PropertyMetadata(false));
+
+    public bool IsSearching { get => (bool)GetValue(IsSearchingProperty); private set => SetValue(IsSearchingProperty, value); }
     public double CardWidth { get => (double)GetValue(CardWidthProperty); set => SetValue(CardWidthProperty, value); }
     public double PreviewHeight { get => (double)GetValue(PreviewHeightProperty); set => SetValue(PreviewHeightProperty, value); }
     public double NewCardHeight { get => (double)GetValue(NewCardHeightProperty); set => SetValue(NewCardHeightProperty, value); }
@@ -44,7 +50,7 @@ public partial class TabOverview : UserControl
     private TabDragReorder? _drag;
 
     /// <summary>Set by the window: moves a tab in the list (drag a card to reorder).</summary>
-    internal Func<BrowserTab, int, bool> MoveTab { set => _drag = new TabDragReorder(Cards, value, horizontalOnly: false); }
+    internal Func<BrowserTab, int, bool> MoveTab { set => _drag = new TabDragReorder(Cards, value, horizontalOnly: false) { CanDrag = () => !IsSearching }; }
 
     public TabOverview()
     {
@@ -64,6 +70,7 @@ public partial class TabOverview : UserControl
             _tabs = tabs;
             _tabs.CollectionChanged += OnTabsChanged;
         }
+        Search.Clear(); // a new search each time
         Refresh();
         Visibility = Visibility.Visible;
         UpdateLayout();
@@ -80,23 +87,88 @@ public partial class TabOverview : UserControl
         if (!IsOpen) return;
         // A tab moved (dragging a card): move just that card. Rebuilding the list would replace every card on
         // screen, so the others would jump to their new places instead of gliding there.
-        if (e.Action == NotifyCollectionChangedAction.Move && Cards.ItemsSource is ObservableCollection<object> items
+        if (!IsSearching && e.Action == NotifyCollectionChangedAction.Move && Cards.ItemsSource is ObservableCollection<object> items
             && e.OldStartingIndex is >= 0 and var from && from < items.Count - 1 && e.NewStartingIndex is >= 0 and var to && to < items.Count - 1)
         {
             items.Move(from, to);
             return;
         }
         var keep = Cards.SelectedItem;
+        var hadFocus = Cards.IsKeyboardFocusWithin;
         Refresh();
-        Cards.SelectedItem = keep is BrowserTab t && _tabs!.Contains(t) ? t : _tabs!.FirstOrDefault(x => x.IsSelected);
+        Cards.SelectedItem = keep is BrowserTab && Cards.Items.Contains(keep) ? keep : FirstChoice;
         Recompute();
+        if (hadFocus) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusSelected); // the card that had it was replaced
     }
+
+    /// <summary>The first match while searching, else the tab you're on.</summary>
+    private object? FirstChoice => IsSearching ? Cards.Items.OfType<BrowserTab>().FirstOrDefault() : _tabs?.FirstOrDefault(t => t.IsSelected);
 
     private void Refresh()
     {
         if (_tabs is null) return;
-        Cards.ItemsSource = new ObservableCollection<object>(_tabs.Cast<object>().Append(NewTabCard.Instance));
-        Header.Text = _tabs.Count == 1 ? "1 tab" : $"{_tabs.Count} tabs";
+        var count = _tabs.Count == 1 ? "1 tab" : $"{_tabs.Count} tabs";
+        IsSearching = !string.IsNullOrWhiteSpace(Search.Text);
+        if (IsSearching)
+        {
+            var found = _tabs.Where(t => TabSearch.Rank(Search.Text, t.Title, t.Url) is not null).ToList();
+            Cards.ItemsSource = new ObservableCollection<object>(found);
+            Header.Text = $"{found.Count} of {count}";
+        }
+        else
+        {
+            Cards.ItemsSource = new ObservableCollection<object>(_tabs.Cast<object>().Append(NewTabCard.Instance));
+            Header.Text = count;
+        }
+        NoMatch.Visibility = Cards.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---- Search ----------------------------------------------------------------------------
+
+    public void FocusSearch()
+    {
+        Search.Focus();
+        Search.SelectAll();
+    }
+
+    private void Search_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!IsOpen) return;
+        Refresh();
+        Cards.SelectedItem = FirstChoice;
+        if (Cards.SelectedItem is { } item) Cards.ScrollIntoView(item);
+    }
+
+    /// <summary>Typing on the cards searches: the first letter goes into the box, and the rest follows it.</summary>
+    private void Cards_PreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(e.Text) || char.IsControl(e.Text[0])) return;
+        Search.Focus();
+        Search.AppendText(e.Text);
+        Search.CaretIndex = Search.Text.Length;
+        e.Handled = true;
+    }
+
+    private void Search_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter: Choose(Cards.SelectedItem); break;
+            case Key.Down: FocusSelected(); break;
+            case Key.Escape: LeaveSearch(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>Esc: the first one ends a search, the next one goes back to the page.</summary>
+    private void LeaveSearch()
+    {
+        if (Search.Text.Length == 0) { Dismissed?.Invoke(); return; }
+        Search.Clear();
+        UpdateLayout();
+        FocusSelected();
     }
 
     /// <summary>Picks 1–5 columns for the width, then sizes cards to fill the row and keep the page's shape.</summary>
@@ -115,6 +187,7 @@ public partial class TabOverview : UserControl
 
     private void FocusSelected()
     {
+        if (Cards.Items.Count == 0) { Search.Focus(); return; }
         if (Cards.ItemContainerGenerator.ContainerFromItem(Cards.SelectedItem ?? Cards.Items[0]) is ListBoxItem item)
         {
             item.Focus();
@@ -184,7 +257,7 @@ public partial class TabOverview : UserControl
                 e.Handled = true;
                 break;
             case Key.Escape:
-                Dismissed?.Invoke();
+                LeaveSearch();
                 e.Handled = true;
                 break;
         }

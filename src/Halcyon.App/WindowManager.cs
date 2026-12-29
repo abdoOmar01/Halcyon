@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
+using Halcyon.App.Browser;
 using Halcyon.App.Services;
 using Halcyon.Core;
 
@@ -80,6 +81,26 @@ internal static class WindowManager
             : Open_.FirstOrDefault(x => !x.IsPrivate && !Closing.Contains(x));
         if (target is null) Open(isPrivate: false, url); // only private windows open: a normal one takes the link
         else target.HandleExternalLaunch(url);
+    }
+
+    // ---- Finding an open tab -------------------------------------------------------------------
+
+    /// <summary>The tabs a search from this one may find, its own window's first: those of all normal windows, or only its own private window's.</summary>
+    public static IEnumerable<BrowserTab> TabsInReach(BrowserTab? from)
+    {
+        if (from is null || Open_.FirstOrDefault(w => w.Tabs.Contains(from)) is not { } own) return [];
+        return own.IsPrivate ? own.Tabs : own.Tabs.Concat(Open_.Where(w => w != own && !w.IsPrivate && !Closing.Contains(w)).SelectMany(w => w.Tabs));
+    }
+
+    /// <summary>Goes to an open tab, in whichever window it is. False if it has been closed since.</summary>
+    public static bool SwitchTo(BrowserTab tab, BrowserTab? from)
+    {
+        if (!TabsInReach(from).Contains(tab)) return false;
+        var window = Open_.First(w => w.Tabs.Contains(tab));
+        var source = Open_.First(w => w.Tabs.Contains(from!));
+        window.ShowTab(tab);
+        if (tab != from) source.CloseIfUnused(from!);
+        return true;
     }
 
     // ---- Engine ----------------------------------------------------------------------------------

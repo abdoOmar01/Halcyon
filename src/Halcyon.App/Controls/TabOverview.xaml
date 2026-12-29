@@ -204,6 +204,14 @@
                                 </MultiTrigger.Conditions>
                                 <Setter TargetName="ring" Property="Opacity" Value="0.9"/>
                             </MultiTrigger>
+                            <!-- while you type in the search box: the card Enter opens -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding IsSearching, RelativeSource={RelativeSource AncestorType=c:TabOverview}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="ring" Property="Opacity" Value="0.9"/>
+                            </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -225,14 +233,26 @@
 
         <DockPanel x:Name="Body">
             <Grid DockPanel.Dock="Top" Margin="34,18,34,0">
-                <TextBlock x:Name="Header" FontSize="22" FontWeight="Light" Foreground="{DynamicResource TextBrush}"/>
-                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Bottom" Foreground="{DynamicResource SubtleTextBrush}"
-                           Text="Drag to reorder · Enter to open · Delete to close · Esc to go back"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.2*" MaxWidth="340"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Header" FontSize="22" FontWeight="Light" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                <TextBox x:Name="Search" Grid.Column="1" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}"
+                         AutomationProperties.Name="Search tabs" TextChanged="Search_TextChanged" PreviewKeyDown="Search_PreviewKeyDown"/>
+                <TextBlock x:Name="SearchHint" Grid.Column="1" Text="Type to search tabs" Margin="15,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           FontSize="13" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{DynamicResource SubtleTextBrush}"
+                           Text="Enter to open · Delete to close · Esc to go back" TextTrimming="CharacterEllipsis"/>
             </Grid>
+            <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Text="No open tab matches" FontSize="15" Margin="0,70,0,0" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource SubtleTextBrush}" Visibility="Collapsed"/>
             <ListBox x:Name="Cards" Background="Transparent" BorderThickness="0" Padding="24,8,24,24"
                      ItemContainerStyle="{StaticResource CardContainer}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     AutomationProperties.Name="Tab overview" PreviewKeyDown="Cards_PreviewKeyDown">
+                     AutomationProperties.Name="Tab overview" PreviewKeyDown="Cards_PreviewKeyDown"
+                     IsTextSearchEnabled="False" PreviewTextInput="Cards_PreviewTextInput">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel HorizontalAlignment="Center"/>

@@ -91,6 +91,11 @@ internal sealed partial class BrowserTab : ObservableObject
 
     /// <summary>The window (view model) this tab lives in. Set when the tab is added to a window.</summary>
     public IBrowserShell? Owner { get; set; }
+    private static long _lastId;
+    /// <summary>Names this tab to Halcyon's own pages, for as long as Halcyon runs.</summary>
+    public long Id { get; } = ++_lastId;
+    /// <summary>A New Tab page nobody has used: no other page before or after it.</summary>
+    public bool IsUnusedNewTab => InternalPage == "newtab" && !IsPinned && !IsLoading && NavHistory.Entries.Count <= 1;
     /// <summary>The tab whose link opened this one (the next one from it goes after this).</summary>
     public BrowserTab? OpenedBy { get; set; }
     /// <summary>
