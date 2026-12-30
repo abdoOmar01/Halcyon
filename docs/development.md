@@ -76,6 +76,7 @@ tests/Halcyon.Core.Tests/
 
 - `HALCYON_DATA_DIR=C:\some\folder` runs a completely separate Halcyon: its own settings, history, session, vault and engine profile, and its own single-instance channel. It runs next to your normal one without touching it. Its Save and Open dialogs start in that folder, not your Documents.
 - `HALCYON_UPDATE_SOURCE=C:\some\folder` makes an installed Halcyon look for updates there instead of on GitHub. With `HALCYON_DATA_DIR` and without this, it doesn't look by itself.
+- `HALCYON_CONTRAST=black` (or `white`) shows the window as if a Windows contrast theme were on, and `HALCYON_NO_MOTION=1` as if animations were off. For the pages, add `--force-high-contrast` and `--force-prefers-reduced-motion` to `HALCYON_ENGINE_ARGS`.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 - `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
 - `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
@@ -88,6 +89,7 @@ These environment variables each take a file path and write a log there:
 
 | Variable | Logs |
 |---|---|
+| `HALCYON_ANNOUNCE_LOG` | What a screen reader is told to say |
 | `HALCYON_BLOCK_LOG` | Every blocked request |
 | `HALCYON_HISTORY_LOG` | Back/forward bookkeeping, step by step |
 | `HALCYON_MENU_LOG` | The engine's right-click menu item names (to extend `WebUi.IconFor`) |

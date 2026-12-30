@@ -120,6 +120,13 @@ Halcyon doesn't restyle websites' own designs, because overriding their CSS brea
 - **Dark mode follows the theme:** sites that support `prefers-color-scheme` render dark under Night and light otherwise, or follow Windows if you choose that.
 - **Reader view (F9 or the book icon):** articles are extracted with Mozilla's Readability (Apache-2.0, `Pages/vendor`) and re-rendered fully in Aero at `halcyon://reader`. The article HTML is sanitized, then shown in a sandboxed iframe that can't run scripts, under a strict CSP.
 
+## Accessibility
+
+- **Keyboard:** everything can be reached without a mouse, with a ring where the keyboard is. Clicking a toolbar button leaves the keyboard in the page (`Controls/KeyboardFocus.cs`, `MainWindow.Keyboard.cs`).
+- **Screen readers:** tabs are read with what their icons show ("Radio, pinned, playing audio"), buttons with what they do now, and suggestions, find results, blocked popups, bookmarks and downloads are announced (`Halcyon.Core/TabLabel.cs`, `Controls/Announce.cs`).
+- **Contrast themes:** while one is on in Windows, Halcyon and its pages use its colours, without glass or gloss. It follows Windows live, and your own theme comes back afterwards (`Services/ContrastPalette.cs`).
+- **Animations:** with "Animation effects" off in Windows, nothing fades, zooms or glides. Hover effects and menus follow the next time Halcyon starts (`Controls/Motion.cs`).
+
 ## Keyboard shortcuts
 
 | Keys | Action |
@@ -127,8 +134,12 @@ Halcyon doesn't restyle websites' own designs, because overriding their CSS brea
 | Ctrl+T / Ctrl+W / Ctrl+Shift+T | New tab / close tab / reopen closed tab |
 | Ctrl+N / Ctrl+Shift+N | New window / new private window |
 | Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1…9 | Switch tabs |
+| Ctrl+Shift+PageUp / PageDown | Move the tab along the strip |
+| In the tab strip | Left/Right, Home/End to switch, Enter to go to the page, Delete to close, Menu key for the tab's menu |
 | Ctrl+click or middle-click a link | Open it in a tab behind this one (Ctrl+Shift+click: in front) |
-| Ctrl+L, Alt+D, F6 | Focus the address bar |
+| Ctrl+L, Alt+D | Focus the address bar |
+| F6, Shift+F6 | Go round the window: address bar, tabs, bookmarks bar, page |
+| Alt+F | Open the menu |
 | Alt+← / Alt+→, Alt+Home | Back / forward, home |
 | F5, Ctrl+R / Ctrl+F5 | Reload / reload without cache |
 | Ctrl+D, Ctrl+H, Ctrl+J, Ctrl+Shift+O | Bookmark, history, downloads, bookmarks |

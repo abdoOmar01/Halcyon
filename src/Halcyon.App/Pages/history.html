@@ -43,7 +43,7 @@
         <div class="orb" style="--h:${halcyon.hue(h.url)}">${halcyon.esc(halcyon.initial(h.title, h.url))}</div>
         <div class="main"><a class="title" href="${halcyon.esc(h.url)}">${halcyon.esc(h.title || h.url)}</a>
           <span class="sub">${halcyon.esc(halcyon.host(h.url))}</span></div>
-        <div class="actions"><button class="btn icon-btn" data-del="${h.id}" title="Remove from history">${halcyon.icons.trash}</button></div>
+        <div class="actions"><button class="btn icon-btn" data-del="${h.id}" title="Remove from history" aria-label="Remove ${halcyon.esc(h.title || h.url)} from history">${halcyon.icons.trash}</button></div>
       </li>`;
     }
     if (lastDay !== null) html += '</ul>';
@@ -70,6 +70,9 @@
     const del = e.target.closest('[data-del]');
     if (!del) return;
     await halcyon.call('history.delete', { id: Number(del.dataset.del) });
+    const buttons = [...list.querySelectorAll('[data-del]')], at = buttons.indexOf(del);
+    const next = buttons[at + 1] ?? buttons[at - 1];
+    if (document.activeElement === del) next?.focus();
     del.closest('.row').remove();
   });
   load();

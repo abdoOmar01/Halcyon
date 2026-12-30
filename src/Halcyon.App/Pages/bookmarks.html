@@ -31,9 +31,14 @@
   .error { color: #c4452b; font-weight: 600; min-height: 1.2em; }
   [data-theme="night"] .error { color: #ff8a70; }
   select { font: inherit; color: var(--text); background: var(--glass-strong); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
-  select[size] { border-radius: 12px; padding: 4px; min-height: 220px; outline: none; }
+  select[size] { border-radius: 12px; padding: 4px; min-height: 220px; }
   select[size] option { padding: 4px 8px; border-radius: 8px; }
   select[size] option:checked { color: #fff; background: linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); }
+  @media (forced-colors: active) {
+    .row.drop-before { border-top: 3px solid Highlight; }
+    .row.drop-after { border-bottom: 3px solid Highlight; }
+    .row.drop-into, .crumbs button.drop-into { outline: 2px solid Highlight; }
+  }
 </style>
 </head>
 <body>
@@ -56,19 +61,19 @@
   <p class="hint" id="hint">Drag to reorder. Drop onto a folder, or onto a name in the path above, to move it there.</p>
 </main>
 
-<dialog id="editDlg">
+<dialog id="editDlg" aria-labelledby="editTitle">
   <form class="form" id="editForm" method="dialog" autocomplete="off">
     <h2 id="editTitle">Edit bookmark</h2>
     <label for="eName">Name</label>
     <input class="pill-input small" id="eName" required>
     <label for="eUrl" id="eUrlLabel">Address</label>
     <input class="pill-input small" id="eUrl">
-    <div class="error" id="editError"></div>
+    <div class="error" role="alert" id="editError"></div>
     <div class="buttons"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
   </form>
 </dialog>
 
-<dialog id="moveDlg">
+<dialog id="moveDlg" aria-labelledby="moveTitle">
   <form class="form" id="moveForm" method="dialog">
     <h2 id="moveTitle">Move to…</h2>
     <select id="moveTo" size="10" aria-label="Folder"></select>
@@ -140,7 +145,7 @@
     const items = searching
       ? all.filter((b) => b.title.toLowerCase().includes(f) || (!b.isFolder && b.url.toLowerCase().includes(f)))
       : childrenOf(current);
-    list.innerHTML = items.map((b) => row(b, searching)).join('');
+    halcyon.redraw(list, items.map((b) => row(b, searching)).join(''));
     const empty = document.getElementById('empty');
     empty.hidden = items.length > 0;
     empty.innerHTML = searching ? 'No bookmarks match.'

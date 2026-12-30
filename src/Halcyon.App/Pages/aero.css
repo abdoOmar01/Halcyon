@@ -33,6 +33,8 @@
 }
 
 * { box-sizing: border-box; }
+/* Where the keyboard is. In the text colour, which stands out from every part of the scenery; the accent doesn't. */
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 html, body { margin: 0; min-height: 100%; }
 /* No elastic "rubber band" scrolling on Halcyon's pages: pulling past the edge showed the window behind the page
    as a flat dark band under the scenery. */
@@ -218,4 +220,37 @@ a.btn { text-decoration: none; }
 }
 .switch input:checked + span { background: linear-gradient(180deg, var(--orb-a), var(--orb-b) 55%, var(--orb-c)); box-shadow: 0 0 8px var(--glow); }
 .switch input:checked + span::after { transform: translateX(24px); }
-.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:focus-visible { outline: none; }
+.switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* "Animation effects" off in Windows: no movement, no fades (the bubbles are hidden above). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .tile:hover, .btn:active { transform: none; }
+}
+
+/* A Windows contrast theme. The engine swaps the plain colours by itself, but leaves gradients alone, and gloss and
+   orbs are made of those. What a tint shows otherwise is shown in the theme's highlight colour. */
+@media (forced-colors: active) {
+  *:not(select, .swatch), *:not(.swatch)::before, *:not(.swatch)::after { background-image: none !important; }
+  .glass::before, .orb::after, .eorb::after, .bubbles { display: none !important; }
+  .word { -webkit-box-reflect: unset; filter: none; }
+
+  .orb, .eorb { forced-color-adjust: none; background: Highlight !important; border-color: HighlightText !important; color: HighlightText; text-shadow: none; }
+  .orb svg[stroke="white"], .eorb svg[stroke="white"] { stroke: HighlightText; }
+  .orb svg[fill="white"], .eorb svg[fill="white"] { fill: HighlightText; }
+  .orb svg[stroke="currentColor"] { color: HighlightText; }
+
+  .pill-input:focus, .field select:focus, .field input:focus { outline: 2px solid Highlight; outline-offset: 2px; }
+  .btn:hover, .tile:hover, .row:hover { border-color: Highlight; outline: 1px solid Highlight; }
+  .btn:focus-visible, .tile:focus-visible, .row:focus-visible, .theme-card:focus-visible { outline: 3px solid Highlight; }
+
+  .switch span { forced-color-adjust: none; background: ButtonFace; border-color: ButtonText; box-shadow: none; }
+  .switch span::after { background: ButtonText; box-shadow: none; }
+  .switch input:checked + span { background: Highlight; box-shadow: none; }
+  .switch input:checked + span::after { background: HighlightText; }
+  .switch input:focus-visible + span { outline-color: Highlight; }
+
+  .progress { height: 8px; border: 1px solid CanvasText; }
+  .progress > b { forced-color-adjust: none; background: Highlight; box-shadow: none; }
+}

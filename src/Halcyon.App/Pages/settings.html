@@ -265,12 +265,12 @@
     $('abInfo').textContent = `${s.adBlockRules.toLocaleString()} rules loaded` + (s.adBlockUpdated ? ` · lists updated ${s.adBlockUpdated}` : ' · downloading lists…');
     $('https').checked = s.httpsOnly;
     $('httpsExceptions').innerHTML = s.httpsOnlyExceptions.length
-      ? s.httpsOnlyExceptions.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unexcept="${halcyon.esc(h)}" title="Require HTTPS on this site again">${halcyon.icons.x}</button></span>`).join('')
+      ? s.httpsOnlyExceptions.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unexcept="${halcyon.esc(h)}" title="Require HTTPS on this site again" aria-label="Require HTTPS on ${halcyon.esc(h)} again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
     $('zoomRow').hidden = !s.siteZoom.length;
-    $('zoom').innerHTML = s.siteZoom.map((z) => `<span class="chip">${halcyon.esc(z.host)} · ${z.percent}%<button class="btn icon-btn" data-unzoom="${halcyon.esc(z.host)}" title="Back to 100% on this site">${halcyon.icons.x}</button></span>`).join('');
+    $('zoom').innerHTML = s.siteZoom.map((z) => `<span class="chip">${halcyon.esc(z.host)} · ${z.percent}%<button class="btn icon-btn" data-unzoom="${halcyon.esc(z.host)}" title="Back to 100% on this site" aria-label="Back to 100% on ${halcyon.esc(z.host)}">${halcyon.icons.x}</button></span>`).join('');
     $('popups').innerHTML = s.popupAllowList.length
-      ? s.popupAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unpopup="${halcyon.esc(h)}" title="Block popups on this site again">${halcyon.icons.x}</button></span>`).join('')
+      ? s.popupAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-unpopup="${halcyon.esc(h)}" title="Block popups on this site again" aria-label="Block popups on ${halcyon.esc(h)} again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
     $('smartscreen').checked = s.smartScreen;
     $('tracking').value = s.trackingPrevention;
@@ -283,7 +283,7 @@
     $('exitCache').checked = s.clearCacheOnExit;
     $('exitDownloads').checked = s.clearDownloadsOnExit;
     $('allow').innerHTML = s.adBlockAllowList.length
-      ? s.adBlockAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-allow="${halcyon.esc(h)}" title="Block on this site again">${halcyon.icons.x}</button></span>`).join('')
+      ? s.adBlockAllowList.map((h) => `<span class="chip">${halcyon.esc(h)}<button class="btn icon-btn" data-allow="${halcyon.esc(h)}" title="Block on this site again" aria-label="Block ads on ${halcyon.esc(h)} again">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
   }
 
@@ -321,7 +321,7 @@
     const list = await halcyon.call('permissions.list');
     $('perms').innerHTML = list.length
       ? list.map((p) => `<span class="chip">${halcyon.esc(halcyon.host(p.origin) || p.origin)} · ${halcyon.esc(p.name)}: <b>${p.state}</b>
-          <button class="btn icon-btn" data-perm-kind="${p.kind}" data-perm-origin="${halcyon.esc(p.origin)}" title="Forget this choice">${halcyon.icons.x}</button></span>`).join('')
+          <button class="btn icon-btn" data-perm-kind="${p.kind}" data-perm-origin="${halcyon.esc(p.origin)}" title="Forget this choice" aria-label="Forget the choice for ${halcyon.esc(p.name)} on ${halcyon.esc(halcyon.host(p.origin) || p.origin)}">${halcyon.icons.x}</button></span>`).join('')
       : '<small style="color:var(--subtle)">None</small>';
   }
   document.addEventListener('click', async (e) => {

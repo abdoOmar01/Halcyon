@@ -65,6 +65,10 @@
   [data-private] .private-note { display: flex; }
   [data-private] .tiles, [data-private] .hint { display: none !important; }
   .hint kbd { font: 11px "Segoe UI"; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--glass); }
+  @media (forced-colors: active) {
+    .suggest .row.sel { forced-color-adjust: none; background: Highlight; border-color: Highlight; box-shadow: none; }
+    .suggest .row.sel :is(.t, .d, svg) { color: HighlightText; }
+  }
 </style>
 </head>
 <body>
@@ -120,11 +124,13 @@
     const kept = keep ? rows.findIndex((r) => key(r) === keep) : -1;
     sel = kept >= 0 ? kept : rows.length ? 0 : -1;
     box.innerHTML = rows.map((r, i) => `
-      <div class="row${i === sel ? ' sel' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}">
+      <div class="row${i === sel ? ' sel' : ''}" id="s${i}" role="option" aria-selected="${i === sel}" data-i="${i}">
         ${icon[r.kind] || ''}<span class="t">${halcyon.esc(r.text)}</span>${r.kind === 'suggest' ? '' : `<span class="d">— ${halcyon.esc(r.detail)}</span>`}
       </div>`).join('');
     box.hidden = rows.length === 0;
     q.setAttribute('aria-expanded', String(!box.hidden));
+    // The keyboard stays in the box; this tells screen readers which row the arrows are on.
+    if (sel >= 0) q.setAttribute('aria-activedescendant', 's' + sel); else q.removeAttribute('aria-activedescendant');
   }
   const hide = () => { seq++; show([]); };
 

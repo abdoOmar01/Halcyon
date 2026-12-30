@@ -69,7 +69,8 @@ select:focus, .field input:focus { border-color: var(--accent); box-shadow: 0 0 
     color: var(--text); background: transparent; transition: background-color .12s;
   }
   option::checkmark { display: none; }
-  option:hover, option:focus-visible { background: color-mix(in srgb, var(--glow) 30%, transparent); outline: none; }
+  option:hover, option:focus-visible { background: color-mix(in srgb, var(--glow) 30%, transparent); }
+  option:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
   option:checked {
     color: #fff; text-shadow: 0 1px 1px rgba(0,30,80,.45);
     background:
@@ -106,3 +107,18 @@ select:focus, .field input:focus { border-color: var(--accent); box-shadow: 0 0 
 .status.ok { color: var(--accent); }
 .status.error { color: #c4452b; }
 [data-theme="night"] .status.error { color: #ff8a70; }
+
+@media (prefers-reduced-motion: reduce) { ::picker(select), select::picker-icon { transition: none; } }
+
+/* With a Windows contrast theme (see the end of aero.css) */
+@media (forced-colors: active) {
+  ::picker(select) { background: Canvas; border-color: CanvasText; backdrop-filter: none; }
+  option:hover, option:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  option:checked { forced-color-adjust: none; background: Highlight; color: HighlightText; text-shadow: none; box-shadow: none; }
+  option:checked .eorb { background: HighlightText !important; color: Highlight; }
+  option:checked .eorb svg[stroke="white"] { stroke: Highlight; }
+  /* The little pictures keep their colours: they are what you choose. */
+  .theme-card .swatch { forced-color-adjust: none; }
+  .theme-card[aria-pressed="true"] { border-color: Highlight; }
+  .theme-card[aria-pressed="true"] b { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

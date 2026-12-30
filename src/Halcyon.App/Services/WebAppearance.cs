@@ -8,7 +8,7 @@ namespace Halcyon.App.Services;
 /// - light/dark preference (prefers-color-scheme) follows the Halcyon theme, or Windows;
 /// - "Aero touches": glossy scrollbars, accent-colored form controls and selection, as a fallback only.
 /// The touches live in a CSS cascade layer, and unlayered site CSS always beats layered CSS,
-/// so any site that styles these things itself keeps its own look.
+/// so any site that styles these things itself keeps its own look. With a Windows contrast theme there are none.
 /// </summary>
 internal static class WebAppearance
 {
@@ -25,7 +25,7 @@ internal static class WebAppearance
         var orb = ThemeManager.CssStops("OrbBrush"); // light, mid, dark
         var (light, mid, dark) = (orb[0], orb[^2], orb[^1]);
         return $$"""
-            @layer halcyon-aero {
+            @media (forced-colors: none) { @layer halcyon-aero {
               :where(:root) { accent-color: {{accent}}; }
               ::selection { background-color: color-mix(in srgb, {{glow}} 45%, transparent); }
 
@@ -51,7 +51,7 @@ internal static class WebAppearance
               ::-webkit-scrollbar-thumb:hover { border-width: 2px; }
               ::-webkit-scrollbar-thumb:active { filter: brightness(.9); }
               ::-webkit-scrollbar-corner { background: transparent; }
-            }
+            } }
             """;
     }
 

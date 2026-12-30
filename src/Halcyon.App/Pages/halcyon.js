@@ -223,7 +223,23 @@ const halcyon = (() => {
     return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   }
 
+  /**
+   * Redraws a list of [data-id] rows and puts the keyboard back where it was: on the same button of the same row, or, if
+   * that row is gone, on the one that took its place. Otherwise the next Tab would start at the top of the page.
+   */
+  function redraw(box, html) {
+    const was = box.contains(document.activeElement) ? document.activeElement : null;
+    const rowsNow = () => [...box.querySelectorAll('[data-id]')];
+    const old = was?.closest('[data-id]'), at = old ? rowsNow().indexOf(old) : -1;
+    box.innerHTML = html;
+    if (at < 0) return;
+    const rows = rowsNow();
+    const row = rows.find((r) => r.dataset.id === old.dataset.id) ?? rows[Math.min(at, rows.length - 1)];
+    const act = was.dataset.act;
+    ((act && row?.querySelector(`[data-act="${act}"]`)) || row?.querySelector('a, button'))?.focus();
+  }
+
   const time = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-  return { call, on, esc, host, initial, hue, bubbles, icons, debounce, dayLabel, time };
+  return { call, on, esc, host, initial, hue, bubbles, icons, debounce, dayLabel, redraw, time };
 })();
