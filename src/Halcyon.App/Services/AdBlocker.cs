@@ -43,8 +43,8 @@ internal sealed class AdBlocker
         if (allowed) s.AdBlockAllowList.Add(host);
     });
 
-    public bool ShouldBlock(string url, string? pageHost) =>
-        Enabled && !IsAllowedSite(pageHost) && _engine.ShouldBlock(url, pageHost);
+    public bool ShouldBlock(string url, string? pageHost, RequestType type) =>
+        Enabled && !IsAllowedSite(pageHost) && _engine.ShouldBlock(url, pageHost, type);
 
     public string CosmeticCss(string host)
     {

@@ -121,8 +121,73 @@ public class FilterEngineTests
     [Fact]
     public void SkipsUnsupportedSyntax()
     {
-        var e = Engine("||a.test^$domain=b.test", "/banner/*/ad.", "||*.wild.test^", "! comment", "[Adblock Plus 2.0]", "||c.test^$popup");
+        var e = Engine("||a.test^$removeparam=x", "||a.test^$script,madeup", "/ad[0-9]+/", "||c.test^$document", "||d.test^$generichide",
+            "||e.test^$domain=~shop.*", "||f.test^$domain=shop.*", "! comment", "[Adblock Plus 2.0]");
         Assert.Equal(0, e.NetworkRuleCount);
+        Assert.Equal(7, e.SkippedCount);
+    }
+
+    [Fact]
+    public void OnlyOnTheNamedSites()
+    {
+        var e = Engine("||ads.test^$domain=news.test|~quiet.news.test");
+        Assert.True(e.ShouldBlock("https://ads.test/x", "www.news.test"));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "quiet.news.test"));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "a.quiet.news.test"));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "fakenews.test"));
+        Assert.False(e.ShouldBlock("https://ads.test/x", null));
+    }
+
+    [Fact]
+    public void NotOnTheExcludedSites()
+    {
+        var e = Engine("||ads.test^$domain=~shop.test|~quiet.test");
+        Assert.True(e.ShouldBlock("https://ads.test/x", "news.test"));
+        Assert.True(e.ShouldBlock("https://ads.test/x", null));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "www.shop.test"));
+    }
+
+    [Fact]
+    public void ASiteInsideAnExcludedOneCanBeNamedAgain()
+    {
+        var e = Engine("||ads.test^$domain=news.test|~blog.news.test|x.blog.news.test");
+        Assert.False(e.ShouldBlock("https://ads.test/x", "blog.news.test"));
+        Assert.True(e.ShouldBlock("https://ads.test/x", "x.blog.news.test"));
+    }
+
+    [Fact]
+    public void OnlyTheNamedKindsOfRequest()
+    {
+        var e = Engine("||a.test^$script,xmlhttprequest", "||b.test^$~image", "||c.test^");
+        Assert.True(e.ShouldBlock("https://a.test/x", "news.test", RequestType.Script));
+        Assert.True(e.ShouldBlock("https://a.test/x", "news.test", RequestType.XHR));
+        Assert.False(e.ShouldBlock("https://a.test/x", "news.test", RequestType.Image));
+        Assert.False(e.ShouldBlock("https://b.test/x", "news.test", RequestType.Image));
+        Assert.True(e.ShouldBlock("https://b.test/x", "news.test", RequestType.Font));
+        Assert.True(e.ShouldBlock("https://c.test/x", "news.test", RequestType.Subdocument));
+        Assert.False(e.ShouldBlock("https://c.test/x", "news.test", RequestType.Popup)); // only rules that say so
+    }
+
+    [Fact]
+    public void ExceptionsWithConditions()
+    {
+        var e = Engine("||video.test/ads/", "@@||video.test/ads/player.js$script,domain=tv.test", "@@||video.test^$~third-party");
+        Assert.False(e.ShouldBlock("https://video.test/ads/player.js", "tv.test", RequestType.Script));
+        Assert.True(e.ShouldBlock("https://video.test/ads/player.js", "tv.test", RequestType.Image));
+        Assert.True(e.ShouldBlock("https://video.test/ads/player.js", "news.test", RequestType.Script));
+        Assert.False(e.ShouldBlock("https://cdn.video.test/ads/x.js", "www.video.test", RequestType.Script)); // its own files
+        Assert.Equal((1, 2, 0), (e.NetworkRuleCount, e.ExceptionCount, e.SkippedCount));
+    }
+
+    [Fact]
+    public void HidingTurnedOffForASite()
+    {
+        var e = Engine("##.ad-banner", "news.test,plain.test##.sponsored", "@@||news.test^$generichide", "@@||plain.test^$elemhide", "@@||blog.test/page$generichide");
+        Assert.DoesNotContain(".ad-banner", e.CosmeticCss("www.news.test"));
+        Assert.Contains(".sponsored", e.CosmeticCss("www.news.test"));
+        Assert.Equal("", e.CosmeticCss("plain.test"));
+        Assert.Contains(".ad-banner", e.CosmeticCss("blog.test")); // only for one page: the site keeps it
+        Assert.False(e.ShouldBlock("https://news.test/x", "news.test"));
     }
 
     [Fact]

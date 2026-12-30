@@ -7,11 +7,14 @@ namespace Halcyon.Core;
 /// that give most of the benefit for very little cost:
 ///   ||host^ and ||host/path       network rules (host + subdomains, optional path prefix)
 ///   @@||host^                     exceptions
-///   $third-party                  only block when the request host differs from the page host
+///   $third-party, $~third-party   only requests to other sites, or only to the page's own
+///   $domain=a.com|~b.a.com        only on these pages
+///   $script, $image, $~font ...   only these kinds of request (<see cref="RequestType"/>)
+///   @@||host^$generichide         only site-specific hiding on this site; $elemhide: none
 ///   ##selector                    generic element hiding
 ///   example.com##selector         site-specific element hiding
 ///   0.0.0.0 host / 127.0.0.1 host hosts-file lines
-/// Anything else (regexes, wildcard paths, $domain=, scriptlets, ...) is skipped rather than guessed at.
+/// Anything else (regexes, wildcard paths, other options, scriptlets, ...) is skipped rather than guessed at.
 /// Lookups walk the host's parent domains, so a check is O(number of labels).
 /// </summary>
 public sealed class FilterEngine
@@ -22,18 +25,14 @@ public sealed class FilterEngine
     private readonly Dictionary<string, List<string>> _siteHide = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _siteHideExceptions = []; // "host##selector" from #@#
 
-    private readonly record struct Rule(string? PathPrefix, bool ThirdPartyOnly);
+    private readonly record struct Rule(string? PathPrefix, FilterConditions When);
+    private readonly Dictionary<string, FilterConditions?> _conditions = []; // by options, separately for exceptions
 
     public int NetworkRuleCount { get; private set; }
+    public int ExceptionCount { get; private set; }
+    /// <summary>Network rules and exceptions in a form Halcyon doesn't support.</summary>
+    public int SkippedCount { get; private set; }
     public int CosmeticRuleCount => _genericHide.Count + _siteHide.Values.Sum(l => l.Count);
-
-    private static readonly HashSet<string> UnsupportedOptions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "domain", "popup", "csp", "redirect", "redirect-rule", "removeparam", "badfilter", "header",
-        "permissions", "replace", "urltransform", "important", "match-case", "~third-party", "1p", "first-party",
-        "document", "doc", "elemhide", "generichide", "genericblock", "specifichide", "rewrite", "denyallow", "to",
-        "method", "strict1p", "strict3p", "urlskip", "cname",
-    };
 
     public void Load(IEnumerable<string> lines)
     {
@@ -51,7 +50,7 @@ public sealed class FilterEngine
         if (line.StartsWith("0.0.0.0 ") || line.StartsWith("127.0.0.1 "))
         {
             var host = line[(line.IndexOf(' ') + 1)..].Trim().Split(' ', '\t', '#')[0];
-            if (host is not ("localhost" or "0.0.0.0" or "") && host.Contains('.')) AddRule(_block, host, new Rule(null, false));
+            if (host is not ("localhost" or "0.0.0.0" or "") && host.Contains('.')) AddRule(_block, host, new Rule(null, FilterConditions.None));
             return;
         }
 
@@ -80,29 +79,28 @@ public sealed class FilterEngine
         }
         if (line.Contains("#?#") || line.Contains("#$#") || line.Contains("#%#")) return;
 
-        // Network
+        if (!AddNetworkRule(line)) SkippedCount++;
+    }
+
+    private bool AddNetworkRule(string line)
+    {
         var isException = line.StartsWith("@@");
         if (isException) line = line[2..];
-        if (!line.StartsWith("||")) return;
+        if (!line.StartsWith("||")) return false;
 
-        var thirdParty = false;
-        var dollar = line.IndexOf('$');
+        var when = FilterConditions.None;
+        var dollar = line.LastIndexOf('$');
         if (dollar >= 0)
         {
-            foreach (var opt in line[(dollar + 1)..].Split(','))
-            {
-                var name = opt.Split('=')[0].Trim();
-                if (name.Equals("third-party", StringComparison.OrdinalIgnoreCase) || name == "3p") thirdParty = true;
-                else if (UnsupportedOptions.Contains(name)) return;
-                // resource-type options (script, image, xhr, ...) are treated as "any type": slightly broader, never narrower.
-            }
+            if (Conditions(line[(dollar + 1)..], isException) is not { } c) return false;
+            when = c;
             line = line[..dollar];
         }
 
         var body = line[2..];
         var end = body.IndexOfAny(['^', '/', '*', '|', '?', ':']);
         var hostPart = end < 0 ? body : body[..end];
-        if (hostPart.Length == 0 || hostPart.Contains('*') || !hostPart.Contains('.')) return;
+        if (hostPart.Length == 0 || hostPart.Contains('*') || !hostPart.Contains('.') || hostPart[^1] == '.') return false;
 
         string? path = null;
         if (end >= 0)
@@ -115,14 +113,22 @@ public sealed class FilterEngine
                 // Only a literal prefix can be represented. If anything follows it except a final wildcard,
                 // separator or end anchor (e.g. "/*/wf/open?upn="), skip the rule: cutting it short would turn a
                 // narrow rule into "block this whole host".
-                if (stop >= 0 && rest[stop..].TrimEnd('*', '^', '|').Length > 0) return;
+                if (stop >= 0 && rest[stop..].TrimEnd('*', '^', '|').Length > 0) return false;
                 if (path == "/") path = null;
             }
-            else if (rest[0] is not ('^' or '|')) return; // host wildcards / ports: skip
-            else if (rest.Length > 1 && rest[1..].TrimEnd('|', '^').Length > 0) return; // ^ followed by more pattern: skip
+            else if (rest[0] is not ('^' or '|')) return false; // host wildcards / ports: skip
+            else if (rest.Length > 1 && rest[1..].TrimEnd('|', '^').Length > 0) return false; // ^ followed by more pattern: skip
         }
 
-        AddRule(isException ? _allow : _block, hostPart.ToLowerInvariant(), new Rule(path, thirdParty));
+        AddRule(isException ? _allow : _block, hostPart.ToLowerInvariant(), new Rule(path, when));
+        return true;
+    }
+
+    private FilterConditions? Conditions(string options, bool isException)
+    {
+        var key = isException ? "@" + options : options;
+        if (!_conditions.TryGetValue(key, out var c)) _conditions[key] = c = FilterConditions.Parse(options, isException);
+        return c;
     }
 
     private static IEnumerable<string> SplitDomains(string list) =>
@@ -130,7 +136,7 @@ public sealed class FilterEngine
 
     private void AddRule(Dictionary<string, List<Rule>> map, string host, Rule rule)
     {
-        if (map == _block) NetworkRuleCount++;
+        if (map == _block) NetworkRuleCount++; else ExceptionCount++;
         if (!map.TryGetValue(host, out var list)) map[host] = list = [];
         list.Add(rule);
     }
@@ -142,33 +148,30 @@ public sealed class FilterEngine
     }
 
     /// <summary>Should a request to <paramref name="requestUrl"/>, made by a page on <paramref name="pageHost"/>, be blocked?</summary>
-    public bool ShouldBlock(string requestUrl, string? pageHost)
+    public bool ShouldBlock(string requestUrl, string? pageHost, RequestType type = RequestType.Other)
     {
         if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out var uri)) return false;
         if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return false;
         // Path *and* query: filter paths may contain a literal '?' (e.g. "||track.test/p?id=").
-        return ShouldBlock(uri.Host, uri.PathAndQuery, pageHost);
-    }
-
-    public bool ShouldBlock(string host, string path, string? pageHost)
-    {
+        var (host, path) = (uri.Host, uri.PathAndQuery);
         var thirdParty = pageHost is null || !SameSite(host, pageHost);
-        return Matches(_block, host, path, thirdParty) && !Matches(_allow, host, path, thirdParty);
+        return Matches(_block, host, path, type, pageHost, thirdParty) && !Matches(_allow, host, path, type, pageHost, thirdParty);
     }
 
-    private static bool Matches(Dictionary<string, List<Rule>> map, string host, string path, bool thirdParty)
+    private static bool Matches(Dictionary<string, List<Rule>> map, string host, string path, RequestType type, string? pageHost, bool thirdParty)
     {
         foreach (var candidate in Suffixes(host))
         {
             if (!map.TryGetValue(candidate, out var rules)) continue;
             foreach (var r in rules)
-            {
-                if (r.ThirdPartyOnly && !thirdParty) continue;
-                if (r.PathPrefix is null || path.StartsWith(r.PathPrefix, StringComparison.OrdinalIgnoreCase)) return true;
-            }
+                if ((r.PathPrefix is null || path.StartsWith(r.PathPrefix, StringComparison.OrdinalIgnoreCase)) && r.When.Allow(type, pageHost, thirdParty))
+                    return true;
         }
         return false;
     }
+
+    /// <summary>Whether an exception turns off this kind of element hiding on a site (only those for the whole site count).</summary>
+    private bool IsHidingOff(string host, RequestType kind) => Matches(_allow, host, "/", kind, host, thirdParty: false);
 
     /// <summary>"a.b.example.com" → a.b.example.com, b.example.com, example.com, com</summary>
     internal static IEnumerable<string> Suffixes(string host)
@@ -205,8 +208,10 @@ public sealed class FilterEngine
     public string CosmeticCss(string host)
     {
         var selectors = new List<string>(_genericHide.Count + 16);
-        foreach (var s in _genericHide)
-            if (!IsExcepted(host, s)) selectors.Add(s);
+        if (IsHidingOff(host, RequestType.ElementHiding)) return "";
+        if (!IsHidingOff(host, RequestType.GenericHiding))
+            foreach (var s in _genericHide)
+                if (!IsExcepted(host, s)) selectors.Add(s);
         foreach (var candidate in Suffixes(host))
             if (_siteHide.TryGetValue(candidate, out var list))
                 foreach (var s in list)

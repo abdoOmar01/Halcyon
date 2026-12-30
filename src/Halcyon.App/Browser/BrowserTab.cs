@@ -483,7 +483,7 @@ internal sealed partial class BrowserTab : ObservableObject
         }
         // Never block the page the user asked for, only what it pulls in.
         if (e.ResourceContext == CoreWebView2WebResourceContext.Document && uri == _topNavigationUrl) return;
-        if (!AppServices.AdBlock.ShouldBlock(uri, Host)) return;
+        if (!AppServices.AdBlock.ShouldBlock(uri, Host, TypeOf(e.ResourceContext))) return;
         if (BlockLog is not null) File.AppendAllText(BlockLog, $"{DateTime.Now:HH:mm:ss}\t{e.ResourceContext}\t{uri}\n");
         if (IsHotLoop(uri))
         {
@@ -500,6 +500,21 @@ internal sealed partial class BrowserTab : ObservableObject
         e.Response = NeuteredResponse(e);
         BlockedCount++;
     }
+
+    /// <summary>The engine's kind of request, as filter rules name it. A document that gets here is in a frame.</summary>
+    private static RequestType TypeOf(CoreWebView2WebResourceContext context) => context switch
+    {
+        CoreWebView2WebResourceContext.Document => RequestType.Subdocument,
+        CoreWebView2WebResourceContext.Script => RequestType.Script,
+        CoreWebView2WebResourceContext.Image => RequestType.Image,
+        CoreWebView2WebResourceContext.Stylesheet => RequestType.Stylesheet,
+        CoreWebView2WebResourceContext.XmlHttpRequest or CoreWebView2WebResourceContext.Fetch or CoreWebView2WebResourceContext.EventSource => RequestType.XHR,
+        CoreWebView2WebResourceContext.Media or CoreWebView2WebResourceContext.TextTrack => RequestType.Media,
+        CoreWebView2WebResourceContext.Font => RequestType.Font,
+        CoreWebView2WebResourceContext.Websocket => RequestType.WebSocket,
+        CoreWebView2WebResourceContext.Ping => RequestType.Ping,
+        _ => RequestType.Other,
+    };
 
     private static CoreWebView2WebResourceResponse NotFound() =>
         AppServices.WebEnv.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
