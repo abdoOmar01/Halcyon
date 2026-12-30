@@ -37,7 +37,7 @@ The full list. For the short version, see the [README](../README.md).
 ## Bookmarks and history
 
 - Bookmarks with a bookmarks bar (Ctrl+D), history page (Ctrl+H), both stored in SQLite
-  - **Folders**: a folder on the bar drops down a glass menu of what's in it, with subfolders as submenus and "Open all in new tabs". The Bookmarks page (Ctrl+Shift+O) opens folders with a path to step back through, makes new ones, renames, edits addresses, and moves things with drag and drop or a "Move to…" list. Its search covers every folder.
+  - **Folders**: a folder on the bar drops down a glass menu of what's in it, with subfolders as submenus and "Open all in new tabs". The Bookmarks page (Ctrl+Shift+O) opens folders with a path to step back through, makes new ones, renames, edits addresses, and moves things with drag and drop, Alt+Up / Alt+Down, or a "Move to…" list. Its search covers every folder.
 
 ## Your data
 

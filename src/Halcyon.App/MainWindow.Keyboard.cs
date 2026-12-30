@@ -27,7 +27,18 @@ public partial class MainWindow
 
     private void TabStrip_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.OriginalSource is not ListBoxItem || Keyboard.Modifiers != ModifierKeys.None || _vm.SelectedTab is not { } tab) return;
+        if (e.OriginalSource is not ListBoxItem { DataContext: BrowserTab tab }) return;
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key is (Key.PageUp or Key.PageDown))
+        {
+            // The list would take these for itself (a page of tabs up or down). Moving the tab makes its item anew, without the focus.
+            _keepInStrip = tab;
+            _vm.SelectedTab = tab;
+            _vm.ShiftTabCommand.Execute(e.Key == Key.PageUp ? "-1" : "1");
+            FocusTabInStrip();
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None) return;
         var (tabs, i) = (_vm.Tabs, _vm.Tabs.IndexOf(tab));
         switch (e.Key)
         {

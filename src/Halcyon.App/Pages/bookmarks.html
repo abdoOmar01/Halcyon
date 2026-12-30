@@ -58,7 +58,8 @@
     <ul class="list" id="list"></ul>
     <div class="empty" id="empty" hidden></div>
   </div>
-  <p class="hint" id="hint">Drag to reorder. Drop onto a folder, or onto a name in the path above, to move it there.</p>
+  <p class="hint" id="hint">Drag to reorder, or press Alt+Up or Alt+Down. Drop onto a folder, or onto a name in the path above, to move it there.</p>
+  <div class="sr-only" id="said" role="status"></div>
 </main>
 
 <dialog id="editDlg" aria-labelledby="editTitle">
@@ -249,6 +250,21 @@
   q.addEventListener('input', render);
   window.addEventListener('hashchange', () => { q.value = ''; readHash(); render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+  // Alt+Up / Alt+Down on a row: what dragging does, one place at a time.
+  list.addEventListener('keydown', async (e) => {
+    const r = e.target.closest('.row');
+    if (!r || !e.altKey || e.ctrlKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || q.value.trim()) return;
+    e.preventDefault();
+    if (e.repeat) return; // one move has to be saved before the next
+    const id = Number(r.dataset.id), siblings = childrenOf(current).map((b) => b.id);
+    const to = siblings.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= siblings.length) return;
+    siblings.splice(siblings.indexOf(id), 1);
+    await halcyon.call('bookmarks.move', { id, parentId: current, beforeId: siblings[to] ?? null });
+    await load(); // which keeps the keyboard on this row
+    document.getElementById('said').textContent = `${byId.get(id).title}: ${to + 1} of ${siblings.length + 1}`;
+  });
 
   // ---- Drag and drop ------------------------------------------------------------------------------
   let dragId = null;

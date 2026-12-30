@@ -648,12 +648,12 @@
                                Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic"
                                Visibility="{Binding Bookmarks.Count, Converter={StaticResource NotVis}}"/>
                     <!-- One Tab stop: the arrow keys go along it -->
-                    <ItemsControl x:Name="BookmarksBar" AutomationProperties.Name="Bookmarks bar" ItemsSource="{Binding Bookmarks}" Focusable="False" PreviewKeyDown="BookmarksBar_PreviewKeyDown"
+                    <c:PlainItems x:Name="BookmarksBar" AutomationProperties.Name="Bookmarks bar" ItemsSource="{Binding Bookmarks}" PreviewKeyDown="BookmarksBar_PreviewKeyDown"
                                   KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
-                        <ItemsControl.ItemsPanel>
+                        <c:PlainItems.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel Height="26" ClipToBounds="True"/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
+                        </c:PlainItems.ItemsPanel>
+                        <c:PlainItems.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:Bookmark}">
                                 <Button Style="{StaticResource GlassButton}" Width="Auto" Height="24" Padding="6,0,8,0" Margin="0,1,2,1" MaxWidth="180"
                                         Click="Bookmark_Click" ToolTip="{Binding Hint}" MouseUp="Bookmark_MouseUp"
@@ -696,8 +696,8 @@
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </c:PlainItems.ItemTemplate>
+                    </c:PlainItems>
                 </Grid>
             </Border>
 
@@ -851,8 +851,8 @@
                         <TextBlock Text="Nothing downloaded yet." Margin="2,4" Foreground="{DynamicResource SubtleTextBrush}"
                                    Visibility="{Binding Downloads.Count, Converter={StaticResource NotVis}}"/>
                         <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <ItemsControl AutomationProperties.Name="Downloads" ItemsSource="{Binding Downloads}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
+                            <c:PlainItems AutomationProperties.Name="Downloads" ItemsSource="{Binding Downloads}">
+                                <c:PlainItems.ItemTemplate>
                                     <DataTemplate DataType="{x:Type svc:DownloadItem}">
                                         <Border CornerRadius="8" Padding="8,6" Margin="0,0,0,4" Background="{DynamicResource TabInactiveBrush}"
                                                 BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1">
@@ -891,8 +891,8 @@
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </c:PlainItems.ItemTemplate>
+                            </c:PlainItems>
                         </ScrollViewer>
                     </StackPanel>
                 </c:FlyoutPanel>
@@ -982,8 +982,8 @@
                         <!-- Permissions this site has been given or refused -->
                         <StackPanel Visibility="{Binding HasPermissions, Converter={StaticResource Vis}}">
                             <TextBlock Text="Permissions" FontWeight="SemiBold" Margin="0,12,0,4" Foreground="{DynamicResource TextBrush}"/>
-                            <ItemsControl AutomationProperties.Name="Permissions" ItemsSource="{Binding Permissions}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
+                            <c:PlainItems AutomationProperties.Name="Permissions" ItemsSource="{Binding Permissions}">
+                                <c:PlainItems.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="0,1">
                                             <Grid.ColumnDefinitions>
@@ -1001,8 +1001,8 @@
                                             </Button>
                                         </Grid>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </c:PlainItems.ItemTemplate>
+                            </c:PlainItems>
                         </StackPanel>
 
                         <Button Style="{StaticResource AeroPushButton}" HorizontalAlignment="Left" Margin="0,14,0,2"
@@ -1064,8 +1064,8 @@
                         <!-- Fill a saved login -->
                         <StackPanel x:Name="VaultFill" Margin="0,10,0,0">
                             <TextBlock x:Name="VaultFillNote" TextWrapping="Wrap" FontSize="12" Margin="2,0,0,6" Foreground="{DynamicResource SubtleTextBrush}"/>
-                            <ItemsControl x:Name="VaultList" AutomationProperties.Name="Saved logins" Focusable="False">
-                                <ItemsControl.ItemTemplate>
+                            <c:PlainItems x:Name="VaultList" AutomationProperties.Name="Saved logins">
+                                <c:PlainItems.ItemTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="10,6" Margin="0,1"
                                                 Click="VaultFillItem_Click" AutomationProperties.Name="{Binding Name}" ToolTip="Fill in this login">
@@ -1082,8 +1082,8 @@
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </c:PlainItems.ItemTemplate>
+                            </c:PlainItems>
                             <WrapPanel Margin="0,8,0,0">
                                 <Button x:Name="VaultUnlockButton" Style="{StaticResource AeroPrimaryButton}" Content="Unlock" Click="VaultUnlock_Click" Margin="0,0,8,0"/>
                                 <Button x:Name="VaultGenerateButton" Style="{StaticResource AeroPushButton}" Content="Use a strong password" Click="VaultGenerate_Click"/>

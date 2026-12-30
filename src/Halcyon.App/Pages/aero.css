@@ -104,6 +104,8 @@ body {
 @media (prefers-reduced-motion: reduce) { .bubbles i { animation: none; display: none; } }
 
 main { position: relative; z-index: 1; }
+/* Only for screen readers */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Glass panel */
 .glass {
@@ -232,11 +234,13 @@ a.btn { text-decoration: none; }
 /* A Windows contrast theme. The engine swaps the plain colours by itself, but leaves gradients alone, and gloss and
    orbs are made of those. What a tint shows otherwise is shown in the theme's highlight colour. */
 @media (forced-colors: active) {
+  html { background: Canvas; } /* the window's colour would show through otherwise */
+  .glass, dialog { background-color: Canvas !important; border-color: CanvasText !important; }
   *:not(select, .swatch), *:not(.swatch)::before, *:not(.swatch)::after { background-image: none !important; }
   .glass::before, .orb::after, .eorb::after, .bubbles { display: none !important; }
-  .word { -webkit-box-reflect: unset; filter: none; }
+  .word { -webkit-box-reflect: unset !important; filter: none !important; }
 
-  .orb, .eorb { forced-color-adjust: none; background: Highlight !important; border-color: HighlightText !important; color: HighlightText; text-shadow: none; }
+  .orb, .eorb { forced-color-adjust: none; background: Highlight !important; border-color: HighlightText !important; color: HighlightText; text-shadow: none; box-shadow: none !important; }
   .orb svg[stroke="white"], .eorb svg[stroke="white"] { stroke: HighlightText; }
   .orb svg[fill="white"], .eorb svg[fill="white"] { fill: HighlightText; }
   .orb svg[stroke="currentColor"] { color: HighlightText; }
