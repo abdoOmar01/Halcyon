@@ -28,6 +28,8 @@ public sealed partial class SiteInfo : ObservableObject
     public bool IsSecure { get; }
     public string Headline { get; }
     public string Detail { get; }
+    /// <summary>The flyout's name for screen readers: what it says at the top.</summary>
+    public string Label => $"{Host}. {Headline}. {Detail}";
     public string? Certificate { get; }
     public bool HasCertificate => Certificate is not null;
     /// <summary>Lock (secure), open lock (not secure), or orb (a Halcyon page): picks the header glyph.</summary>

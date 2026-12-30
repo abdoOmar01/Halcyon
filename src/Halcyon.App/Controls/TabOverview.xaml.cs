@@ -14,6 +14,8 @@ namespace Halcyon.App.Controls;
 public sealed class NewTabCard
 {
     public static readonly NewTabCard Instance = new();
+    /// <summary>Its name for screen readers, like a tab's.</summary>
+    public string Label => "New tab";
 }
 
 /// <summary>
@@ -114,6 +116,7 @@ public partial class TabOverview : UserControl
             var found = _tabs.Where(t => TabSearch.Rank(Search.Text, t.Title, t.Url) is not null).ToList();
             Cards.ItemsSource = new ObservableCollection<object>(found);
             Header.Text = $"{found.Count} of {count}";
+            if (IsOpen) Announce.Say(Search, found.Count == 0 ? "No open tab matches" : $"{Header.Text}. {found[0].Label}", "tabs");
         }
         else
         {

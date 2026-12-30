@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -96,6 +97,9 @@ public partial class MainWindow : Window
         InputBindings.Add(new KeyBinding(new RelayAction(() => DownloadsPopup.IsOpen = !DownloadsPopup.IsOpen), Key.J, ModifierKeys.Control | ModifierKeys.Shift));
 
         _vm.FindRequested += ShowFind;
+        _vm.Said += text => Announce.Say(Toolbar, text, "toolbar");
+        AppServices.Downloads.Finished += SayDownloadEnded;
+        Closed += (_, _) => AppServices.Downloads.Finished -= SayDownloadEnded;
         _vm.TabOverviewRequested += open => _ = open ? OpenOverviewAsync() : ReturnFromOverviewAsync();
         Overview.TabChosen += tab => _ = ChooseFromOverviewAsync(tab);
         Overview.Dismissed += () => _ = ReturnFromOverviewAsync();
@@ -486,6 +490,8 @@ public partial class MainWindow : Window
         StarIcon.Fill = on ? GoldStar : null;
         StarIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on ? "TextBrush" : "IconBrush");
         if (on) StarIcon.Stroke = new SolidColorBrush(Color.FromRgb(0xC8, 0x86, 0x10));
+        StarButton.ToolTip = on ? "Remove this bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
+        AutomationProperties.SetName(StarButton, on ? "Bookmarked. Remove this bookmark" : "Bookmark this page");
     }
 
     private void UpdateShield()
@@ -493,6 +499,7 @@ public partial class MainWindow : Window
         var on = _vm.IsSiteAdblockOn && _vm.SelectedTab is { IsInternal: false };
         ShieldIcon.Opacity = on ? 1 : 0.45;
         ShieldButton.IsEnabled = _vm.SelectedTab is { IsInternal: false };
+        AutomationProperties.SetName(ShieldButton, on ? $"Ad blocking on this site is on, {_vm.SelectedTab!.BlockedCount} blocked" : "Ad blocking on this site is off");
     }
 
     // ---- Omnibox ---------------------------------------------------------------------------
@@ -554,7 +561,9 @@ public partial class MainWindow : Window
         _omniboxEdited = true;
         _vm.UpdateSuggestions(Omnibox.Text);
         SuggestList.SelectedIndex = _vm.Suggestions.Count > 0 ? 0 : -1;
+        var opens = !SuggestPopup.IsOpen;
         SuggestPopup.IsOpen = _vm.Suggestions.Count > 0;
+        if (opens && SuggestPopup.IsOpen) Announce.Say(Omnibox, "Suggestions below, use the arrow keys", "suggestion"); // not at every letter
     }
 
     private void Omnibox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -594,6 +603,7 @@ public partial class MainWindow : Window
                 var n = _vm.Suggestions.Count;
                 var i = SuggestList.SelectedIndex + (e.Key == Key.Down ? 1 : -1);
                 SuggestList.SelectedIndex = (i + n) % n;
+                if (SuggestList.SelectedItem is SuggestionItem row) Announce.Say(Omnibox, row.Label, "suggestion");
                 e.Handled = true;
                 break;
             }
@@ -696,7 +706,9 @@ public partial class MainWindow : Window
     private void OnFindResults(object? sender, object? e)
     {
         if (_find is null || FindBox.Text.Length == 0) { FindCount.Text = ""; return; }
+        var before = FindCount.Text;
         FindCount.Text = _find.MatchCount == 0 ? "No matches" : $"{Math.Max(_find.ActiveMatchIndex, 1)}/{_find.MatchCount}" /* ActiveMatchIndex is 1-based */;
+        if (FindCount.Text != before) Announce.Say(FindBox, _find.MatchCount == 0 ? "No matches" : $"Match {FindCount.Text.Replace("/", " of ")}", "find");
     }
 
     private void FindBox_TextChanged(object sender, TextChangedEventArgs e) => _ = StartFindAsync();

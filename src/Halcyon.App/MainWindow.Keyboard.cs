@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Halcyon.App.Browser;
+using Halcyon.App.Controls;
+using Halcyon.App.Services;
 using Halcyon.Core;
 
 namespace Halcyon.App;
@@ -153,9 +155,15 @@ public partial class MainWindow
     /// <summary>A download began: show it, without taking the keyboard from what you're doing.</summary>
     private void ShowDownloadsByItself()
     {
+        if (_vm.Downloads.FirstOrDefault() is { } item) Announce.Say(DownloadsButton, $"Downloading {item.FileName}. Ctrl+Shift+J shows it.", "download");
         if (DownloadsPopup.IsOpen) return;
         _downloadsByItself = true;
         DownloadsPopup.IsOpen = true;
+    }
+
+    private void SayDownloadEnded(DownloadItem item)
+    {
+        if (IsActive) Announce.Say(DownloadsButton, $"{item.FileName}: {(item.IsDone ? "downloaded" : item.Status)}", "download"); // one window says it
     }
 
     private void DownloadsPopup_Opened(object? sender, EventArgs e)

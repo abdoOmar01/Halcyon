@@ -1,4 +1,5 @@
 using System.Windows;
+using Halcyon.App.Controls;
 
 namespace Halcyon.App;
 
@@ -8,10 +9,12 @@ public partial class MainWindow
     private void UpdatePopupBar()
     {
         var blocked = _vm.SelectedTab?.BlockedPopups;
+        var before = PopupBar.IsVisible ? PopupText.Text : null;
         PopupBar.Visibility = blocked is null ? Visibility.Collapsed : Visibility.Visible;
         if (blocked is null) return;
         var site = blocked.Site ?? "this page";
         PopupText.Text = blocked.Count == 1 ? $"Blocked a popup from {site}" : $"Blocked {blocked.Count} popups from {site}";
+        if (PopupText.Text != before) Announce.Say(PopupBar, PopupText.Text + ". Press F6 to go to it.", "popup");
         PopupOpen.Visibility = blocked.Url is null ? Visibility.Collapsed : Visibility.Visible;
         PopupOpen.Content = blocked.Count == 1 ? "Open" : "Open the last one";
         PopupOpen.ToolTip = blocked.Url is { } url ? Halcyon.Core.UrlText.ShortenMiddle(url, 90) : null;

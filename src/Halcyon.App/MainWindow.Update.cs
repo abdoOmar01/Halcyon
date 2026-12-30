@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using Halcyon.App.Controls;
 using Halcyon.App.Services;
 
@@ -34,7 +35,8 @@ public partial class MainWindow
         var ready = halcyon || EngineUpdate.IsReady;
         UpdateDot.Visibility = UpdateItem.Visibility = UpdateSeparator.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         UpdateItem.Header = halcyon ? $"Restart to update to {AppServices.Updater.Version}" : "Restart to update the web engine";
-        MenuButton.ToolTip = ready ? "Menu (an update is ready)" : "Menu";
+        MenuButton.ToolTip = ready ? "Menu (an update is ready)" : "Menu (Alt+F)";
+        AutomationProperties.SetName(MenuButton, ready ? "Menu, an update is ready" : "Menu");
     }
 
     private void UpdateItem_Click(object sender, RoutedEventArgs e)

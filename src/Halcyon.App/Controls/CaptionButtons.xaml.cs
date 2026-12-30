@@ -39,6 +39,7 @@ public partial class CaptionButtons : UserControl
         var maximized = _window?.WindowState == WindowState.Maximized;
         MaxGlyph.Data = (Geometry)FindResource(maximized ? "CapRestore" : "CapMax");
         MaxButton.ToolTip = maximized ? "Restore" : "Maximize";
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, maximized ? "Restore" : "Maximize");
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e)

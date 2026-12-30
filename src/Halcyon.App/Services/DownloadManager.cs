@@ -24,6 +24,8 @@ internal sealed partial class DownloadItem : ObservableObject
     internal CoreWebView2? From { get; init; }
 
     public string FileName => Path.GetFileName(FilePath);
+    /// <summary>What the pause button does now, for screen readers.</summary>
+    public string PauseLabel => (IsPaused ? "Resume " : "Pause ") + FileName;
     public bool IsActive => State == "InProgress";
     public bool IsDone => State == "Completed";
     public double Percent => Total > 0 ? 100.0 * Received / Total : 0;
@@ -61,8 +63,8 @@ internal sealed partial class DownloadItem : ObservableObject
 
     partial void OnReceivedChanged(long value) => Refresh();
     partial void OnTotalChanged(long value) => Refresh();
-    partial void OnIsPausedChanged(bool value) => Refresh();
-    partial void OnFilePathChanged(string value) => OnPropertyChanged(nameof(FileName));
+    partial void OnIsPausedChanged(bool value) { Refresh(); OnPropertyChanged(nameof(PauseLabel)); }
+    partial void OnFilePathChanged(string value) { OnPropertyChanged(nameof(FileName)); OnPropertyChanged(nameof(PauseLabel)); }
     partial void OnStateChanged(string value) { Refresh(); OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(IsDone)); }
 
     private void Refresh()
@@ -166,6 +168,8 @@ internal sealed class DownloadManager
     public bool HasActive(CoreWebView2 core) => Items.Any(i => i.IsActive && i.From == core);
     /// <summary>A download finished, failed or was cancelled.</summary>
     public event Action? Ended;
+    /// <summary>The same, saying which (not when the engine stopped, and all of them with it).</summary>
+    public event Action<DownloadItem>? Finished;
 
     /// <summary>The last private window closed: drop its downloads from the list (the files stay on disk).</summary>
     public void ForgetPrivate()
@@ -214,7 +218,9 @@ internal sealed class DownloadManager
             }
             item.FilePath = op.ResultFilePath;
             if (item.State != "InProgress" && !isPrivate) _db.Downloads.Update(item.Id, item.State, item.Total);
-            if (!item.IsActive) Ended?.Invoke();
+            if (item.IsActive) return;
+            Ended?.Invoke();
+            Finished?.Invoke(item);
         };
         item.SampleSpeed(DateTime.UtcNow); // the starting point
         _speedTimer.Start();

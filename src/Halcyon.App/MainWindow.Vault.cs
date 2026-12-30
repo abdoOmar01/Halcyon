@@ -92,6 +92,7 @@ public partial class MainWindow
             VaultFill.Visibility = Visibility.Collapsed;
             VaultHeading.Text = offer.IsUpdate ? "Update the saved password?" : "Save this password?";
             VaultHost.Text = offer.Host;
+            System.Windows.Automation.AutomationProperties.SetName(VaultPanel, $"{VaultHeading.Text} {VaultHost.Text}");
             VaultUser.Text = offer.Username;
             VaultShowPass.IsChecked = false;
             VaultShowPass.Visibility = VaultService.Exists && !VaultService.IsUnlocked ? Visibility.Collapsed : Visibility.Visible;
@@ -108,6 +109,7 @@ public partial class MainWindow
         VaultFill.Visibility = Visibility.Visible;
         VaultHeading.Text = "Passwords";
         VaultHost.Text = tab.Host;
+        System.Windows.Automation.AutomationProperties.SetName(VaultPanel, $"{VaultHeading.Text} {VaultHost.Text}");
         var rows = new List<VaultRow>();
         if (!VaultService.Exists)
             VaultFillNote.Text = "Nothing saved yet. When you sign in to a site, Halcyon offers to keep the password in an encrypted vault on this PC.";

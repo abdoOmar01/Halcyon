@@ -24,7 +24,11 @@ internal interface IBrowserShell
 }
 
 /// <param name="Tab">The open tab to switch to; null for rows that open an address.</param>
-internal sealed record SuggestionItem(string Text, string Detail, string Url, string Kind, BrowserTab? Tab = null);
+internal sealed record SuggestionItem(string Text, string Detail, string Url, string Kind, BrowserTab? Tab = null)
+{
+    /// <summary>The row for screen readers: what it shows.</summary>
+    public string Label => Kind == "suggest" ? Text : $"{Text}, {Detail}";
+}
 
 internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, IDisposable
 {
@@ -57,6 +61,8 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     /// <summary>Set by the window: takes the tab's WebView2 out of the visual tree, still running.</summary>
     public Action<BrowserTab>? ReleaseView { get; set; }
     public event Action? FindRequested;
+    /// <summary>Something a key or a button did that only shows as a changed icon, for screen readers.</summary>
+    public event Action<string>? Said;
     public event Action? CloseWindowRequested;
     public event Action<bool>? FullScreenRequested;
     public event Action<DownloadItem>? DownloadStarted;
@@ -499,8 +505,10 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
     {
         var tab = SelectedTab;
         if (tab is null || tab.IsInternal || string.IsNullOrEmpty(tab.Url)) return;
-        if (AppServices.Db.Bookmarks.Find(tab.Url) is { } b) AppServices.Db.Bookmarks.Remove(b.Id);
+        var existing = AppServices.Db.Bookmarks.Find(tab.Url);
+        if (existing is not null) AppServices.Db.Bookmarks.Remove(existing.Id);
         else AppServices.Db.Bookmarks.Add(tab.Url, tab.Title);
+        Said?.Invoke(existing is null ? "Bookmark added" : "Bookmark removed");
     }
 
     [RelayCommand]
@@ -546,6 +554,7 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         var host = SelectedTab?.Host;
         if (host is null || SelectedTab!.IsInternal) return;
         AppServices.AdBlock.SetSiteAllowed(host, !AppServices.AdBlock.IsAllowedSite(host));
+        Said?.Invoke(AppServices.AdBlock.IsAllowedSite(host) ? "Ads allowed on this site" : "Ads blocked on this site");
         ResetCosmetics();
         SelectedTab.Core?.Reload();
     }

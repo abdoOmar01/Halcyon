@@ -35,15 +35,15 @@
                     <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}" LineHeight="19"/>
                 </ScrollViewer>
 
-                <TextBox x:Name="InputBox" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}" Margin="0,14,0,0" Visibility="Collapsed"/>
+                <TextBox x:Name="InputBox" AutomationProperties.LabeledBy="{Binding ElementName=MessageText}" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}" Margin="0,14,0,0" Visibility="Collapsed"/>
 
                 <StackPanel x:Name="CredentialsPanel" Visibility="Collapsed" Margin="0,14,0,0">
                     <TextBlock x:Name="UserLabel" Text="Username" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,0,0,4"/>
-                    <TextBox x:Name="UserBox" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}"/>
+                    <TextBox x:Name="UserBox" AutomationProperties.LabeledBy="{Binding ElementName=UserLabel}" Style="{StaticResource AeroTextBox}" ContextMenu="{StaticResource TextBoxMenu}"/>
                     <TextBlock x:Name="PasswordLabel" Text="Password" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,4"/>
-                    <PasswordBox x:Name="PasswordBox" Style="{StaticResource AeroPasswordBox}" AutomationProperties.Name="Password"/>
+                    <PasswordBox x:Name="PasswordBox" Style="{StaticResource AeroPasswordBox}" AutomationProperties.LabeledBy="{Binding ElementName=PasswordLabel}"/>
                     <TextBlock x:Name="ConfirmLabel" Text="Type it again" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,10,0,4" Visibility="Collapsed"/>
-                    <PasswordBox x:Name="ConfirmBox" Style="{StaticResource AeroPasswordBox}" Visibility="Collapsed" AutomationProperties.Name="Confirm password"/>
+                    <PasswordBox x:Name="ConfirmBox" Style="{StaticResource AeroPasswordBox}" Visibility="Collapsed" AutomationProperties.LabeledBy="{Binding ElementName=ConfirmLabel}"/>
                 </StackPanel>
 
                 <TextBlock x:Name="ErrorText" Foreground="#FFC4452B" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,10,0,0" Visibility="Collapsed"/>

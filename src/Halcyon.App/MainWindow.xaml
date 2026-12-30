@@ -172,7 +172,7 @@
                         Command="{Binding ToggleTabOverviewCommand}" WindowChrome.IsHitTestVisibleInChrome="True"/>
 
                 <!-- Tabs get the column minus room for the + button and a strip of draggable title bar -->
-                <ListBox x:Name="TabStrip" Grid.Column="1" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                <ListBox x:Name="TabStrip" Grid.Column="1" AutomationProperties.Name="Tabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
                          Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Bottom"
                          HorizontalAlignment="Left" Margin="0,0,80,0" FocusVisualStyle="{x:Null}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -186,6 +186,7 @@
                     </ListBox.Template>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
                             <Setter Property="c:TabStripPanel.Pinned" Value="{Binding IsPinned}"/>
                             <!-- On the tab itself, not on what's in it, so that the menu key finds it -->
                             <Setter Property="ContextMenu">
@@ -268,7 +269,7 @@
                                 <Path x:Name="TabAudio" Grid.Column="2" Width="12" Height="12" Margin="4,0,2,0" Style="{StaticResource IconPath}" StrokeThickness="1.5"
                                       Data="M 3,9 L 7,9 L 12,5 L 12,19 L 7,15 L 3,15 Z M 15.5,9 C 17,10.5 17,13.5 15.5,15 M 18,6.5 C 21,9.5 21,14.5 18,17.5"
                                       Visibility="{Binding IsAudible, Converter={StaticResource Vis}}"/>
-                                <Button x:Name="TabClose" Grid.Column="3" Style="{StaticResource TabCloseButton}" Margin="2,0,4,0" ToolTip="Close tab" AutomationProperties.Name="Close tab"
+                                <Button x:Name="TabClose" Grid.Column="3" Style="{StaticResource TabCloseButton}" Margin="2,0,4,0" ToolTip="Close tab" AutomationProperties.Name="{Binding Title, StringFormat=Close {0}}"
                                         Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"/>
                             </Grid>
                             <DataTemplate.Triggers>
@@ -381,7 +382,19 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,6,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button Style="{StaticResource GlassButton}" Command="{Binding ReloadOrStopCommand}" ToolTip="Reload (F5)" AutomationProperties.Name="Reload">
+                        <Button Command="{Binding ReloadOrStopCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                    <Setter Property="ToolTip" Value="Reload (F5)"/>
+                                    <Setter Property="AutomationProperties.Name" Value="Reload"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedTab.IsLoading}" Value="True">
+                                            <Setter Property="ToolTip" Value="Stop loading"/>
+                                            <Setter Property="AutomationProperties.Name" Value="Stop loading"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
                             <Grid>
                                 <Path Data="{StaticResource IconReload}" Style="{StaticResource IconPath}"
                                       Visibility="{Binding SelectedTab.IsLoading, Converter={StaticResource NotVis}, FallbackValue=Visible}"/>
@@ -411,9 +424,18 @@
                                           Stroke="{DynamicResource SubtleTextBrush}"
                                           Visibility="{Binding SelectedTab.IsInternal, Converter={StaticResource Vis}, FallbackValue=Visible}"/>
                                     <!-- Websites: the padlock opens the site info flyout -->
-                                    <Button x:Name="SiteInfoButton" Style="{StaticResource GlassButton}" Width="24" Height="24" Margin="-4,0"
-                                            Click="SiteInfoButton_Click" AutomationProperties.Name="Site information"
+                                    <Button x:Name="SiteInfoButton" Width="24" Height="24" Margin="-4,0" Click="SiteInfoButton_Click"
                                             Visibility="{Binding SelectedTab.IsInternal, Converter={StaticResource NotVis}, FallbackValue=Collapsed}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                                <Setter Property="AutomationProperties.Name" Value="Site information. Connection is not secure"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedTab.IsSecure}" Value="True">
+                                                        <Setter Property="AutomationProperties.Name" Value="Site information. Connection is secure"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
                                         <Button.ToolTip>
                                             <TextBlock>
                                                 <TextBlock.Style>
@@ -447,15 +469,16 @@
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                                     <!-- Passwords: shown on pages with a login form, lit up when a login is waiting to be saved -->
                                     <Button x:Name="KeyButton" Width="26" Height="24" Margin="0,0,2,0" Click="KeyButton_Click"
-                                            Visibility="{Binding SelectedTab.ShowKeyButton, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
-                                            AutomationProperties.Name="Passwords for this site">
+                                            Visibility="{Binding SelectedTab.ShowKeyButton, Converter={StaticResource Vis}, FallbackValue=Collapsed}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
                                                 <Setter Property="ToolTip" Value="Passwords for this site"/>
+                                                <Setter Property="AutomationProperties.Name" Value="Passwords for this site"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SelectedTab.HasPendingLogin}" Value="True">
                                                         <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
                                                         <Setter Property="ToolTip" Value="Save the password you just used"/>
+                                                        <Setter Property="AutomationProperties.Name" Value="Save the password you just used"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -464,12 +487,14 @@
                                     </Button>
                                     <Button Width="26" Height="24" Margin="0,0,2,0" Command="{Binding ToggleReaderCommand}"
                                             Visibility="{Binding SelectedTab.ShowReaderButton, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
-                                            ToolTip="Reader view (F9)" AutomationProperties.Name="Reader view">
+                                            ToolTip="Reader view (F9)">
                                         <!-- Highlight follows the tab's real state, so it can never get stuck "on" -->
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                                                <Setter Property="AutomationProperties.Name" Value="Reader view"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SelectedTab.IsInReader}" Value="True">
+                                                        <Setter Property="AutomationProperties.Name" Value="Leave reader view"/>
                                                         <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -481,12 +506,12 @@
                                     <Button x:Name="ZoomButton" Style="{StaticResource GlassButton}" MinWidth="40" Height="24" Padding="5,0" Margin="0,0,2,0"
                                             Command="{Binding ZoomCommand}" CommandParameter="reset"
                                             Visibility="{Binding SelectedTab.IsZoomed, Converter={StaticResource Vis}, FallbackValue=Collapsed}"
-                                            ToolTip="Page zoom for this site. Click for 100% (Ctrl+0)" AutomationProperties.Name="Reset zoom to 100%">
+                                            ToolTip="Page zoom for this site. Click for 100% (Ctrl+0)" AutomationProperties.Name="{Binding SelectedTab.Zoom, StringFormat=Page zoom {0}%. Back to 100%}">
                                         <TextBlock Text="{Binding SelectedTab.Zoom, StringFormat={}{0}%, FallbackValue=''}" FontSize="11" FontWeight="SemiBold"
                                                    VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
                                     </Button>
-                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="24"
-                                        Command="{Binding ToggleBookmarkCommand}" ToolTip="Bookmark this page (Ctrl+D)" AutomationProperties.Name="Bookmark this page">
+                                    <Button x:Name="StarButton" Style="{StaticResource GlassButton}" Width="26" Height="24"
+                                        Command="{Binding ToggleBookmarkCommand}">
                                     <Path x:Name="StarIcon" Data="{StaticResource IconStar}" Style="{StaticResource IconPath}" Width="15" Height="15"/>
                                 </Button>
                                 </StackPanel>
@@ -511,7 +536,7 @@
                                 <TextBlock Text="Private" Margin="5,0,0,1" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
                         </Border>
-                        <Button x:Name="ShieldButton" Style="{StaticResource GlassButton}" Width="40" AutomationProperties.Name="Ad blocking for this site" Command="{Binding ToggleSiteAdblockCommand}">
+                        <Button x:Name="ShieldButton" Style="{StaticResource GlassButton}" Width="40" Command="{Binding ToggleSiteAdblockCommand}">
                             <Button.ToolTip>
                                 <TextBlock>
                                     <Run Text="{Binding SelectedTab.BlockedCount, Mode=OneWay, FallbackValue=0}"/><Run Text=" ads &amp; trackers blocked on this page. Click to turn blocking on/off for this site."/>
@@ -532,7 +557,7 @@
                                       IsChecked="{Binding IsOpen, ElementName=DownloadsPopup}">
                             <Path Data="{StaticResource IconDownload}" Style="{StaticResource IconPath}"/>
                         </ToggleButton>
-                        <Button x:Name="MenuButton" Style="{StaticResource GlassButton}" ToolTip="Menu" AutomationProperties.Name="Menu" Click="MenuButton_Click">
+                        <Button x:Name="MenuButton" Style="{StaticResource GlassButton}" Click="MenuButton_Click">
                             <Grid>
                                 <Path Data="{StaticResource IconMenu}" Style="{StaticResource IconPath}"/>
                                 <Ellipse x:Name="UpdateDot" Width="9" Height="9" Margin="0,-3,-4,0" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -614,7 +639,7 @@
                                Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic"
                                Visibility="{Binding Bookmarks.Count, Converter={StaticResource NotVis}}"/>
                     <!-- One Tab stop: the arrow keys go along it -->
-                    <ItemsControl x:Name="BookmarksBar" ItemsSource="{Binding Bookmarks}" Focusable="False" PreviewKeyDown="BookmarksBar_PreviewKeyDown"
+                    <ItemsControl x:Name="BookmarksBar" AutomationProperties.Name="Bookmarks bar" ItemsSource="{Binding Bookmarks}" Focusable="False" PreviewKeyDown="BookmarksBar_PreviewKeyDown"
                                   KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel Height="26" ClipToBounds="True"/></ItemsPanelTemplate>
@@ -682,8 +707,7 @@
                                 ToolTip="Let this site open popups. You can change it in Settings." Click="PopupAllow_Click"/>
                         <Button x:Name="PopupOpen" DockPanel.Dock="Right" Style="{StaticResource AeroPushButton}" Margin="12,0,0,0" Click="PopupOpen_Click"/>
                         <Path DockPanel.Dock="Left" Data="{StaticResource IconShield}" Style="{StaticResource IconPath}" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="PopupText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"
-                                   AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="PopupText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
                     </DockPanel>
                 </Border>
 
@@ -705,13 +729,13 @@
                                 <TextBlock x:Name="FindCount" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="44"
                                            TextAlignment="Right" Foreground="{DynamicResource SubtleTextBrush}" FontSize="12"/>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Previous (Shift+Enter)" AutomationProperties.Name="Previous" Click="FindPrev_Click">
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Previous (Shift+Enter)" AutomationProperties.Name="Previous match" Click="FindPrev_Click">
                                         <Path Data="M 6,15 L 12,9 L 18,15" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
                                     </Button>
-                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Next (Enter)" AutomationProperties.Name="Next" Click="FindNext_Click">
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Next (Enter)" AutomationProperties.Name="Next match" Click="FindNext_Click">
                                         <Path Data="M 6,9 L 12,15 L 18,9" Style="{StaticResource IconPath}" Width="12" Height="12" StrokeThickness="2"/>
                                     </Button>
-                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Close (Esc)" AutomationProperties.Name="Close" Click="FindClose_Click">
+                                    <Button Style="{StaticResource GlassButton}" Width="28" Height="28" ToolTip="Close (Esc)" AutomationProperties.Name="Close the find bar" Click="FindClose_Click">
                                         <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
                                     </Button>
                                 </StackPanel>
@@ -737,12 +761,13 @@
                 <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="4" Margin="6,0,6,10" Width="{Binding ActualWidth, ElementName=OmniboxFrame}">
                     <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
-                    <ListBox x:Name="SuggestList" ItemsSource="{Binding Suggestions}" Background="Transparent" BorderThickness="0"
+                    <ListBox x:Name="SuggestList" AutomationProperties.Name="Suggestions" ItemsSource="{Binding Suggestions}" Background="Transparent" BorderThickness="0"
                              Focusable="False" PreviewMouseLeftButtonUp="SuggestList_Click"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
@@ -817,7 +842,7 @@
                         <TextBlock Text="Nothing downloaded yet." Margin="2,4" Foreground="{DynamicResource SubtleTextBrush}"
                                    Visibility="{Binding Downloads.Count, Converter={StaticResource NotVis}}"/>
                         <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <ItemsControl ItemsSource="{Binding Downloads}" Focusable="False">
+                            <ItemsControl AutomationProperties.Name="Downloads" ItemsSource="{Binding Downloads}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type svc:DownloadItem}">
                                         <Border CornerRadius="8" Padding="8,6" Margin="0,0,0,4" Background="{DynamicResource TabInactiveBrush}"
@@ -830,26 +855,26 @@
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource TextBrush}" ToolTip="{Binding FilePath}"/>
-                                                    <ProgressBar Height="6" Margin="0,4" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
+                                                    <ProgressBar AutomationProperties.Name="{Binding FileName}" Height="6" Margin="0,4" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
                                                                  IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                                                                  Foreground="{DynamicResource AccentBrush}" Background="#30FFFFFF" BorderThickness="0"
                                                                  Visibility="{Binding IsActive, Converter={StaticResource Vis}}"/>
                                                     <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Pause / resume" AutomationProperties.Name="Pause / resume"
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Pause / resume" AutomationProperties.Name="{Binding PauseLabel}"
                                                             Command="{Binding PauseResumeCommand}" Visibility="{Binding IsActive, Converter={StaticResource Vis}}">
                                                         <Path Data="M 8,5 L 8,19 M 16,5 L 16,19" Style="{StaticResource IconPath}" Width="11" Height="11" StrokeThickness="2.4"/>
                                                     </Button>
-                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Cancel" AutomationProperties.Name="Cancel"
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Cancel" AutomationProperties.Name="{Binding FileName, StringFormat=Cancel {0}}"
                                                             Command="{Binding CancelCommand}" Visibility="{Binding IsActive, Converter={StaticResource Vis}}">
                                                         <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="11" Height="11"/>
                                                     </Button>
-                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Open" AutomationProperties.Name="Open"
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Open" AutomationProperties.Name="{Binding FileName, StringFormat=Open {0}}"
                                                             Command="{Binding OpenCommand}" Visibility="{Binding IsDone, Converter={StaticResource Vis}}">
                                                         <Path Data="M 14,4 L 20,4 L 20,10 M 20,4 L 11,13 M 18,14 L 18,20 L 4,20 L 4,6 L 10,6" Style="{StaticResource IconPath}" Width="12" Height="12"/>
                                                     </Button>
-                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Show in folder" AutomationProperties.Name="Show in folder"
+                                                    <Button Style="{StaticResource GlassButton}" Width="26" Height="26" ToolTip="Show in folder" AutomationProperties.Name="{Binding FileName, StringFormat=Show {0} in its folder}"
                                                             Command="{Binding ShowInFolderCommand}">
                                                         <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}" Width="13" Height="13"/>
                                                     </Button>
@@ -869,7 +894,7 @@
                    AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="SiteInfoPopup_Opened">
                 <c:FlyoutPanel x:Name="SiteInfoPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="350"
-                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="Site information panel">
+                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="{Binding Label}">
                     <c:FlyoutPanel.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></c:FlyoutPanel.Effect>
                     <StackPanel>
                         <!-- Header: a glossy orb with the lock, the site, and the verdict -->
@@ -948,7 +973,7 @@
                         <!-- Permissions this site has been given or refused -->
                         <StackPanel Visibility="{Binding HasPermissions, Converter={StaticResource Vis}}">
                             <TextBlock Text="Permissions" FontWeight="SemiBold" Margin="0,12,0,4" Foreground="{DynamicResource TextBrush}"/>
-                            <ItemsControl ItemsSource="{Binding Permissions}" Focusable="False">
+                            <ItemsControl AutomationProperties.Name="Permissions" ItemsSource="{Binding Permissions}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="0,1">
@@ -961,7 +986,7 @@
                                             <TextBlock Grid.Column="1" Text="{Binding State}" VerticalAlignment="Center" Margin="8,0"
                                                        Foreground="{DynamicResource SubtleTextBrush}"/>
                                             <Button Grid.Column="2" Style="{StaticResource GlassButton}" Width="24" Height="24"
-                                                    ToolTip="Reset: the site asks again next time" AutomationProperties.Name="Reset permission"
+                                                    ToolTip="Reset: the site asks again next time" AutomationProperties.Name="{Binding Name, StringFormat=Reset the choice for {0}}"
                                                     Command="{Binding DataContext.ResetPermissionCommand, ElementName=SiteInfoAdblock}" CommandParameter="{Binding}">
                                                 <Path Data="{StaticResource IconClose}" Style="{StaticResource IconPath}" Width="10" Height="10"/>
                                             </Button>
@@ -983,7 +1008,7 @@
                    AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="VaultPopup_Opened">
                 <c:FlyoutPanel x:Name="VaultPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="330"
-                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords panel">
+                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords">
                     <c:FlyoutPanel.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></c:FlyoutPanel.Effect>
                     <StackPanel>
                         <Grid>
@@ -1030,7 +1055,7 @@
                         <!-- Fill a saved login -->
                         <StackPanel x:Name="VaultFill" Margin="0,10,0,0">
                             <TextBlock x:Name="VaultFillNote" TextWrapping="Wrap" FontSize="12" Margin="2,0,0,6" Foreground="{DynamicResource SubtleTextBrush}"/>
-                            <ItemsControl x:Name="VaultList" Focusable="False">
+                            <ItemsControl x:Name="VaultList" AutomationProperties.Name="Saved logins" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="10,6" Margin="0,1"

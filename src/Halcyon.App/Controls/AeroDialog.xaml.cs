@@ -38,7 +38,7 @@ public partial class AeroDialog : Window
     private AeroDialog(AeroDialogOptions o)
     {
         InitializeComponent();
-        HeadingText.Text = o.Heading;
+        HeadingText.Text = Title = o.Heading; // the title is what a screen reader says first
         OriginText.Text = o.Origin ?? "";
         OriginText.Visibility = string.IsNullOrEmpty(o.Origin) ? Visibility.Collapsed : Visibility.Visible;
         MessageText.Text = o.Message;
@@ -74,6 +74,7 @@ public partial class AeroDialog : Window
             else if (o.ShowCredentials) UserBox.Focus();
             else if (o.SafeDefault) CancelButton.Focus();
             else OkButton.Focus();
+            Announce.Say(OkButton, string.Join(". ", new[] { o.Origin, o.Message }.Where(t => !string.IsNullOrWhiteSpace(t))), "dialog");
         };
     }
 
@@ -113,6 +114,7 @@ public partial class AeroDialog : Window
         {
             ErrorText.Text = error;
             ErrorText.Visibility = Visibility.Visible;
+            Announce.Say(PasswordBox, error, "dialog");
             PasswordBox.Focus();
             PasswordBox.SelectAll();
             return;

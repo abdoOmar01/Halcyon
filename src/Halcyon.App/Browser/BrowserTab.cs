@@ -33,7 +33,9 @@ internal sealed partial class BrowserTab : ObservableObject
     public CoreWebView2? Core => _initialized ? View?.CoreWebView2 : null;
     public DateTime LastActive { get; set; } = DateTime.UtcNow;
 
-    [ObservableProperty] public partial string Title { get; set; } = "New Tab";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial string Title { get; set; } = "New Tab";
+    /// <summary>The tab's name for screen readers.</summary>
+    public string Label => TabLabel.For(Title, IsPinned, IsAudible, IsMuted, IsSuspended);
     [ObservableProperty] public partial string Url { get; set; } = "";
     [ObservableProperty] public partial string DisplayUrl { get; set; } = "";
     [ObservableProperty] public partial ImageSource? Favicon { get; set; }
@@ -49,12 +51,12 @@ internal sealed partial class BrowserTab : ObservableObject
     [ObservableProperty] public partial bool IsInternal { get; set; }
     [ObservableProperty] public partial bool IsBookmarked { get; set; }
     [ObservableProperty] public partial int BlockedCount { get; set; }
-    [ObservableProperty] public partial bool IsAudible { get; set; }
-    [ObservableProperty] public partial bool IsMuted { get; set; }
-    [ObservableProperty] public partial bool IsSuspended { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial bool IsAudible { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial bool IsMuted { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial bool IsSuspended { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
     /// <summary>Pinned: kept first, shown as a small icon-only tab, saved with the session.</summary>
-    [ObservableProperty] public partial bool IsPinned { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial bool IsPinned { get; set; }
     /// <summary>The current page looks like an article (reader view available).</summary>
     [ObservableProperty] public partial bool IsReaderable { get; set; }
     [ObservableProperty] public partial bool IsInReader { get; set; }

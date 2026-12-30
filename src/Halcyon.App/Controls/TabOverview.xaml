@@ -108,7 +108,7 @@
                               Data="M 3,9 L 7,9 L 12,5 L 12,19 L 7,15 L 3,15 Z M 15.5,9 C 17,10.5 17,13.5 15.5,15 M 18,6.5 C 21,9.5 21,14.5 18,17.5"
                               Visibility="{Binding IsAudible, Converter={StaticResource Vis}}"/>
                         <Button Grid.Column="3" Style="{StaticResource TabCloseButton}" Margin="4,0,0,0" ToolTip="Close tab"
-                                AutomationProperties.Name="Close tab card"
+                                AutomationProperties.Name="{Binding Title, StringFormat=Close {0}}"
                                 Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"/>
                     </Grid>
                 </Grid>
@@ -150,6 +150,7 @@
         <Style x:Key="CardContainer" TargetType="ListBoxItem">
             <!-- 5 here + 5 of room inside for the glow = the same 20px between cards -->
             <Setter Property="Margin" Value="5"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
