@@ -532,14 +532,8 @@
                     <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                         <!-- Private window badge -->
                         <Border Visibility="{Binding IsPrivate, Mode=OneTime, Converter={StaticResource Vis}}" CornerRadius="11" Height="24" Padding="8,0,11,0" Margin="0,0,8,0"
-                                VerticalAlignment="Center" BorderThickness="1" BorderBrush="#90C27CFF" AutomationProperties.Name="Private window"
+                                VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource PrivateBadgeEdgeBrush}" Background="{DynamicResource PrivateBadgeBrush}" AutomationProperties.Name="Private window"
                                 ToolTip="Private window: pages aren't saved to history, and cookies and site data are forgotten when you close every private window.">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#55C27CFF" Offset="0"/>
-                                    <GradientStop Color="#228442D6" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconMask}" Style="{StaticResource IconPath}" Width="17" Height="17" Stroke="{DynamicResource AccentBrush}"/>
                                 <TextBlock Text="Private" Margin="5,0,0,1" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>

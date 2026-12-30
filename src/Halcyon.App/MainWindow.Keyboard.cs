@@ -124,7 +124,17 @@ public partial class MainWindow
 
     private void BookmarksBar_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.OriginalSource is not Button { DataContext: Bookmark b } button || e.Key is not (Key.Up or Key.Down)) return;
+        if (e.OriginalSource is not Button { DataContext: Bookmark b } button || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (e.Key is Key.Home or Key.End)
+        {
+            // The last one that fits, not the last one
+            var shown = Enumerable.Range(0, BookmarksBar.Items.Count).Select(BookmarksBar.ItemContainerGenerator.ContainerFromIndex)
+                .OfType<FrameworkElement>().Where(c => c.TranslatePoint(default, BookmarksBar).Y < c.ActualHeight / 2).ToList();
+            if (shown.Count > 0) FocusFirst(e.Key == Key.Home ? shown[0] : shown[^1]);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key is not (Key.Up or Key.Down)) return;
         // Bookmarks that don't fit are in rows below, out of sight. Down opens a folder, as in a menu bar.
         if (e.Key == Key.Down && b.IsFolder) Bookmark_Click(button, new RoutedEventArgs());
         e.Handled = true;

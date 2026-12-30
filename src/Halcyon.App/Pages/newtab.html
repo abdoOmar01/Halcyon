@@ -66,6 +66,7 @@
   [data-private] .tiles, [data-private] .hint { display: none !important; }
   .hint kbd { font: 11px "Segoe UI"; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--glass); }
   @media (forced-colors: active) {
+    form.search > svg, .suggest .row svg, .private-note svg { color: CanvasText; filter: none; }
     .suggest .row.sel { forced-color-adjust: none; background: Highlight; border-color: Highlight; box-shadow: none; }
     .suggest .row.sel :is(.t, .d, svg) { color: HighlightText; }
   }

@@ -41,14 +41,15 @@ internal static class ContrastPalette
             foreach (var key in keys) d[key] = brush;
         }
         Set(c.Window, "FrameBrush", "FallbackFrameBrush", "ToolbarBrush", "TabActiveBrush", "TabInactiveBrush", "TabHoverBrush", "OmniboxBrush",
-            "PopupBrush", "HighlightBrush", "FocusEdgeBrush", "TrackBrush", "CardBrush");
+            "PopupBrush", "HighlightBrush", "FocusEdgeBrush", "TrackBrush", "CardBrush", "OrbDisabledBrush", "PrivateBadgeBrush");
         Set(c.Text, "TextBrush", "SubtleTextBrush", "IconBrush", "TabBorderBrush", "ToolbarEdgeBrush", "OrbBorderBrush", "OmniboxBorderBrush",
-            "DangerTextBrush", "CaptionEdgeBrush");
+            "DangerTextBrush", "CaptionEdgeBrush", "SwitchKnobBrush", "PrivateBadgeEdgeBrush");
         Set(c.Highlight, "AccentBrush", "OrbBrush", "HighlightEdgeBrush", "CardRingBrush", "CardHoverBrush", "CaptionBrush", "CaptionCloseBrush", "StarBrush", "StarEdgeBrush");
         Set(c.HighlightText, "OnOrbBrush");
         Set(c.Face, "ButtonFaceBrush");
         Set(c.FaceText, "ButtonTextBrush");
-        Set(c.Disabled, "OrbDisabledBrush");
+        Set(c.Disabled, "OrbDisabledGlyphBrush", "OrbDisabledEdgeBrush");
+        d["OrbDisabledOpacity"] = 1.0;
         Set(Colors.Transparent, "GlossBrush", "SoftGlossBrush", "OverviewLightBrush");
         return d;
     }

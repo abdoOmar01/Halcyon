@@ -153,11 +153,16 @@ internal sealed partial class BrowserTab : ObservableObject
         return View;
     }
 
-    public static WebView2 NewView() => new()
+    public static WebView2 NewView()
     {
-        DefaultBackgroundColor = System.Drawing.Color.Transparent,
-        Visibility = Visibility.Collapsed,
-    };
+        var view = new WebView2
+        {
+            DefaultBackgroundColor = System.Drawing.Color.Transparent,
+            Visibility = Visibility.Collapsed,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(view, "Web page");
+        return view;
+    }
 
     /// <summary>The scripts every page needs, already registered on a spare view's engine (<see cref="PrepareScriptsAsync"/>).</summary>
     internal sealed record PreparedScripts(string Appearance, string AppearanceId);
