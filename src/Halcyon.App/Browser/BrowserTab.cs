@@ -129,6 +129,9 @@ internal sealed partial class BrowserTab : ObservableObject
     /// <summary>When this tab was asked for, and which stages of its first page were timed (PerfLog).</summary>
     internal long OpenedAt { get; } = System.Diagnostics.Stopwatch.GetTimestamp();
     internal HashSet<string> PerfStages { get; } = [];
+    /// <summary>How long looking at each request of this page took, and whose page it is (PerfLog).</summary>
+    internal List<long> RequestTicks { get; } = [];
+    private string? _requestsOf;
 
     public BrowserTab(string? url, string? title = null)
     {
@@ -423,6 +426,7 @@ internal sealed partial class BrowserTab : ObservableObject
     /// <summary>Another document has taken over: what was known about the last page doesn't count any more.</summary>
     private void LeftPage()
     {
+        PerfLog.Requests(this, _requestsOf ?? "?");
         _leaving = null;
         _held.Clear();
         DialogCount = 0;
@@ -450,6 +454,15 @@ internal sealed partial class BrowserTab : ObservableObject
     }
 
     private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        if (!PerfLog.On) { AnswerRequest(e); return; }
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        AnswerRequest(e);
+        if (RequestTicks.Count == 0) _requestsOf = Host;
+        RequestTicks.Add(System.Diagnostics.Stopwatch.GetTimestamp() - start);
+    }
+
+    private void AnswerRequest(CoreWebView2WebResourceRequestedEventArgs e)
     {
         if (TryServeInsecureWarning(e) || TryServeCrashPage(e)) return;
         var uri = e.Request.Uri;

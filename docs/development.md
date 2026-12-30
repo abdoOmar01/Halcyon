@@ -79,7 +79,7 @@ tests/Halcyon.Core.Tests/
 - `HALCYON_CONTRAST=black` (or `white`) shows the window as if a Windows contrast theme were on, and `HALCYON_NO_MOTION=1` as if animations were off. For the pages, add `--force-high-contrast` and `--force-prefers-reduced-motion` to `HALCYON_ENGINE_ARGS`.
 - `HALCYON_ENGINE_ARGS` replaces the engine's command line (`EngineFlags.Arguments`), e.g. to compare against the engine's defaults.
 - `HALCYON_IMPORT_FROM=C:\some\folder` makes "Bring over from another browser" look for browsers in that folder's `Local` and `Roaming` subfolders instead of your AppData, so imports can be tested with made-up profiles.
-- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`).
+- `HALCYON_PERF_LOG=C:\path\perf.tsv` logs how long each new tab takes, in milliseconds since it was asked for: the engine view ready (`view`), its page scripts registered (`scripts`), the navigation started (`nav`), the page loaded (`loaded`), and, for Halcyon's own pages, their data drawn (`ready`). When a page is left, a `requests` line gives what looking at its requests cost on the UI thread: how many there were, then the total, middle, 95th percentile and slowest time in microseconds.
 
 ## Debugging
 
