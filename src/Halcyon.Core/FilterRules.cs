@@ -84,8 +84,14 @@ internal sealed class FilterConditions
         return only.Count + except.Count > 0 && (only.Count > 0 || !list.Split('|').Any(d => d.Length > 0 && d[0] != '~'));
     }
 
-    public bool Allow(RequestType type, string? pageHost, bool thirdParty) =>
-        (_types & type) != 0 && (_thirdParty is not { } third || third == thirdParty) && AllowPage(pageHost);
+    public bool Allow(RequestType type, string? pageHost, bool thirdParty) => MayAllow(type, thirdParty) && AllowPage(pageHost);
+
+    /// <summary>The quick half of <see cref="Allow"/>: false when no page would make a difference.</summary>
+    public bool MayAllow(RequestType type, bool thirdParty) =>
+        (_types & type) != 0 && (_thirdParty is not { } third || third == thirdParty);
+
+    /// <summary>Whether it's only for certain sites.</summary>
+    public bool NamesSites => _only.Length > 0;
 
     /// <summary>The closest domain named decides: "a.com|~shop.a.com" is a.com without its shop.</summary>
     private bool AllowPage(string? host)

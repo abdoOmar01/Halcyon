@@ -5,7 +5,8 @@ namespace Halcyon.Core;
 /// <summary>
 /// A deliberately small ad/tracker blocker. It understands the parts of the Adblock Plus syntax
 /// that give most of the benefit for very little cost:
-///   ||host^ and ||host/path       network rules (host + subdomains, optional path prefix)
+///   ||host^ and ||host/path       network rules (host + subdomains, optional path)
+///   /ads.js, -banner-*/top^       network rules for any host, with wildcards, separators and anchors (<see cref="UrlPattern"/>)
 ///   @@||host^                     exceptions
 ///   $third-party, $~third-party   only requests to other sites, or only to the page's own
 ///   $domain=a.com|~b.a.com        only on these pages
@@ -14,18 +15,17 @@ namespace Halcyon.Core;
 ///   ##selector                    generic element hiding
 ///   example.com##selector         site-specific element hiding
 ///   0.0.0.0 host / 127.0.0.1 host hosts-file lines
-/// Anything else (regexes, wildcard paths, other options, scriptlets, ...) is skipped rather than guessed at.
-/// Lookups walk the host's parent domains, so a check is O(number of labels).
+/// Anything else (regexes, other options, scriptlets, ...) is skipped rather than guessed at.
+/// Rules for a host are found by walking the request's parent domains. The others are filed under one word they need, and only
+/// those whose word is in the address are tried, so a check looks at a handful of rules out of thousands.
 /// </summary>
 public sealed class FilterEngine
 {
-    private readonly Dictionary<string, List<Rule>> _block = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<Rule>> _allow = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RuleTable _block = new(), _allow = new();
     private readonly HashSet<string> _genericHide = [];
     private readonly Dictionary<string, List<string>> _siteHide = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _siteHideExceptions = []; // "host##selector" from #@#
 
-    private readonly record struct Rule(string? PathPrefix, FilterConditions When);
     private readonly Dictionary<string, FilterConditions?> _conditions = []; // by options, separately for exceptions
 
     public int NetworkRuleCount { get; private set; }
@@ -50,7 +50,7 @@ public sealed class FilterEngine
         if (line.StartsWith("0.0.0.0 ") || line.StartsWith("127.0.0.1 "))
         {
             var host = line[(line.IndexOf(' ') + 1)..].Trim().Split(' ', '\t', '#')[0];
-            if (host is not ("localhost" or "0.0.0.0" or "") && host.Contains('.')) AddRule(_block, host, new Rule(null, FilterConditions.None));
+            if (host is not ("localhost" or "0.0.0.0" or "") && host.Contains('.')) { _block.Add(host, path: null, FilterConditions.None); NetworkRuleCount++; }
             return;
         }
 
@@ -86,7 +86,7 @@ public sealed class FilterEngine
     {
         var isException = line.StartsWith("@@");
         if (isException) line = line[2..];
-        if (!line.StartsWith("||")) return false;
+        if (line.Length > 1 && line[0] == '/' && IsRegex(line)) return false;
 
         var when = FilterConditions.None;
         var dollar = line.LastIndexOf('$');
@@ -97,30 +97,39 @@ public sealed class FilterEngine
             line = line[..dollar];
         }
 
+        var table = isException ? _allow : _block;
+        if (!AddForHost(table, line, when))
+        {
+            // Without a word to go by and with little to match, it would block nearly everything
+            if (UrlPattern.Parse(line) is not { } pattern || (pattern.Length < 4 && !when.NamesSites)) return false;
+            table.Add(pattern, when);
+        }
+        if (isException) ExceptionCount++; else NetworkRuleCount++;
+        return true;
+    }
+
+    /// <summary>"/.../", perhaps with options after it</summary>
+    private static bool IsRegex(string line)
+    {
+        var end = line.LastIndexOf('/');
+        return end > 0 && (end == line.Length - 1 || line[end + 1] == '$');
+    }
+
+    /// <summary>A rule that names a whole host: "||host^", "||host/path", "||host^*?query". Not "||ads.*^" or "||ads-", which are patterns.</summary>
+    private static bool AddForHost(RuleTable table, string line, FilterConditions when)
+    {
+        if (!line.StartsWith("||")) return false;
         var body = line[2..];
         var end = body.IndexOfAny(['^', '/', '*', '|', '?', ':']);
-        var hostPart = end < 0 ? body : body[..end];
-        if (hostPart.Length == 0 || hostPart.Contains('*') || !hostPart.Contains('.') || hostPart[^1] == '.') return false;
+        var host = (end < 0 ? body : body[..end]).ToLowerInvariant();
+        if (!host.Contains('.') || host[^1] is '.' or '-' || (end >= 0 && body[end] == '*')) return false;
 
-        string? path = null;
-        if (end >= 0)
-        {
-            var rest = body[end..];
-            if (rest.StartsWith('/'))
-            {
-                var stop = rest.IndexOfAny(['^', '*', '|', '$']);
-                path = stop < 0 ? rest : rest[..stop];
-                // Only a literal prefix can be represented. If anything follows it except a final wildcard,
-                // separator or end anchor (e.g. "/*/wf/open?upn="), skip the rule: cutting it short would turn a
-                // narrow rule into "block this whole host".
-                if (stop >= 0 && rest[stop..].TrimEnd('*', '^', '|').Length > 0) return false;
-                if (path == "/") path = null;
-            }
-            else if (rest[0] is not ('^' or '|')) return false; // host wildcards / ports: skip
-            else if (rest.Length > 1 && rest[1..].TrimEnd('|', '^').Length > 0) return false; // ^ followed by more pattern: skip
-        }
-
-        AddRule(isException ? _allow : _block, hostPart.ToLowerInvariant(), new Rule(path, when));
+        var rest = end < 0 ? "" : body[end..];
+        if (rest.TrimEnd('*') is "" or "^" or "/") { table.Add(host, path: null, when); return true; }
+        var plain = rest.TrimEnd('*');
+        if (rest[0] == '/' && plain.IndexOfAny(['^', '*', '|']) < 0) { table.Add(host, plain, when); return true; }
+        if (UrlPattern.ParseAfterHost(rest) is not { } pattern) return false;
+        table.Add(host, pattern, when);
         return true;
     }
 
@@ -134,13 +143,6 @@ public sealed class FilterEngine
     private static IEnumerable<string> SplitDomains(string list) =>
         list.Split(',').Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 0 && !d.StartsWith('~'));
 
-    private void AddRule(Dictionary<string, List<Rule>> map, string host, Rule rule)
-    {
-        if (map == _block) NetworkRuleCount++; else ExceptionCount++;
-        if (!map.TryGetValue(host, out var list)) map[host] = list = [];
-        list.Add(rule);
-    }
-
     private static void AddTo(Dictionary<string, List<string>> map, string key, string value)
     {
         if (!map.TryGetValue(key, out var list)) map[key] = list = [];
@@ -152,26 +154,14 @@ public sealed class FilterEngine
     {
         if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out var uri)) return false;
         if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return false;
-        // Path *and* query: filter paths may contain a literal '?' (e.g. "||track.test/p?id=").
-        var (host, path) = (uri.Host, uri.PathAndQuery);
-        var thirdParty = pageHost is null || !SameSite(host, pageHost);
-        return Matches(_block, host, path, type, pageHost, thirdParty) && !Matches(_allow, host, path, type, pageHost, thirdParty);
-    }
-
-    private static bool Matches(Dictionary<string, List<Rule>> map, string host, string path, RequestType type, string? pageHost, bool thirdParty)
-    {
-        foreach (var candidate in Suffixes(host))
-        {
-            if (!map.TryGetValue(candidate, out var rules)) continue;
-            foreach (var r in rules)
-                if ((r.PathPrefix is null || path.StartsWith(r.PathPrefix, StringComparison.OrdinalIgnoreCase)) && r.When.Allow(type, pageHost, thirdParty))
-                    return true;
-        }
-        return false;
+        var address = new Address(uri);
+        var thirdParty = pageHost is null || !SameSite(address.Host, pageHost);
+        return _block.Matches(address, type, pageHost, thirdParty) && !_allow.Matches(address, type, pageHost, thirdParty);
     }
 
     /// <summary>Whether an exception turns off this kind of element hiding on a site (only those for the whole site count).</summary>
-    private bool IsHidingOff(string host, RequestType kind) => Matches(_allow, host, "/", kind, host, thirdParty: false);
+    private bool IsHidingOff(string host, RequestType kind) =>
+        Uri.TryCreate($"https://{host}/", UriKind.Absolute, out var uri) && _allow.Matches(new Address(uri), kind, host, thirdParty: false);
 
     /// <summary>"a.b.example.com" → a.b.example.com, b.example.com, example.com, com</summary>
     internal static IEnumerable<string> Suffixes(string host)

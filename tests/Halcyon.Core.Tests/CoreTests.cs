@@ -90,14 +90,55 @@ public class FilterEngineTests
     }
 
     [Fact]
-    public void MidPathWildcardIsSkippedNotWidened()
+    public void WildcardInThePath()
     {
         // Real EasyPrivacy rule: blocks one tracking pixel. Truncating it at '*' used to block the whole host
         // (all googleusercontent.com images, incl. Google profile pictures).
-        var e = Engine("||googleusercontent.com/*/wf/open?upn=$image", "||cdn.test/a^b");
-        Assert.False(e.ShouldBlock("https://lh3.googleusercontent.com/a/ACg8oc=s128", "www.google.com"));
-        Assert.False(e.ShouldBlock("https://cdn.test/a/b", "x.test"));
-        Assert.Equal(0, e.NetworkRuleCount);
+        var e = Engine("||googleusercontent.com/*/wf/open?upn=$image", "||cdn.test/a^b|");
+        Assert.False(e.ShouldBlock("https://lh3.googleusercontent.com/a/ACg8oc=s128", "www.google.com", RequestType.Image));
+        Assert.True(e.ShouldBlock("https://lh3.googleusercontent.com/x/wf/open?upn=1", "www.google.com", RequestType.Image));
+        Assert.True(e.ShouldBlock("https://cdn.test/a/b", "x.test"));
+        Assert.False(e.ShouldBlock("https://cdn.test/a/bc", "x.test"));
+        Assert.False(e.ShouldBlock("https://cdn.test/a-b", "x.test")); // '-' isn't a separator
+        Assert.Equal(2, e.NetworkRuleCount);
+    }
+
+    [Theory]
+    [InlineData("/ads.js", "https://a.test/ads.js?v=1", true)]
+    [InlineData("/ads.js", "https://a.test/loads.js", false)]
+    [InlineData("/ads.js|", "https://a.test/ads.js?v=1", false)]
+    [InlineData("/ads.js|", "https://a.test/x/ads.js", true)]
+    [InlineData("&ad_box_", "https://a.test/?x=1&AD_BOX_2=3", true)]
+    [InlineData("-banner-*/top^", "https://a.test/big-banner-1/x/top?q", true)]
+    [InlineData("-banner-*/top^", "https://a.test/big-banner-1/x/topic", false)]
+    [InlineData("/track/view^", "https://a.test/track/view", true)] // the end counts as a separator
+    [InlineData("|https://ads.", "https://ads.a.test/", true)]
+    [InlineData("|https://ads.", "https://a.test/?u=https://ads.b.test", false)]
+    [InlineData("||ads.*/show^", "https://www.ads.b.test/show?1", true)]
+    [InlineData("||ads.*/show^", "https://loads.b.test/show?1", false)]
+    [InlineData("||ads-", "https://x.ads-one.test/", true)]
+    [InlineData("||ads-", "https://a.test/ads-one", false)]
+    [InlineData("||a.test:8080^", "https://a.test:8080/x", true)]
+    [InlineData("||a.test:8080^", "https://a.test/x", false)]
+    [InlineData("||a.test/|", "https://a.test/", true)]
+    [InlineData("||a.test/|", "https://a.test/x", false)]
+    [InlineData("||a.test^*?ad=", "https://a.test/x/y?ad=1", true)]
+    [InlineData("||a.test^", "https://b.test/?u=https://a.test/", false)]
+    [InlineData("||a.test^", "https://a.test@b.test/", false)] // a name before the host, not the host
+    [InlineData("*/pixel.gif?*&uid=", "https://a.test/pixel.gif?a=1&uid=2", true)]
+    public void Patterns(string rule, string url, bool blocked)
+    {
+        var e = Engine(rule);
+        Assert.Equal(1, e.NetworkRuleCount);
+        Assert.Equal(blocked, e.ShouldBlock(url, "news.test"));
+    }
+
+    [Fact]
+    public void PatternsThatWouldMatchNearlyEverythingAreSkipped()
+    {
+        var e = Engine("*", "||", "|", "^", "/a", "$script", "*$image");
+        Assert.Equal((0, 7), (e.NetworkRuleCount, e.SkippedCount));
+        Assert.True(Engine("|https://$script,domain=ads.test").ShouldBlock("https://x.test/", "ads.test", RequestType.Script));
     }
 
     [Fact]
