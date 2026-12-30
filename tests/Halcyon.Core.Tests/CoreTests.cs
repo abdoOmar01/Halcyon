@@ -210,6 +210,17 @@ public class FilterEngineTests
     }
 
     [Fact]
+    public void PopupRulesAreOnlyForPopups()
+    {
+        var e = Engine("||ads.test^$popup,third-party", "/popunder?$popup", "@@||login.ads.test^$popup");
+        Assert.True(e.ShouldBlock("https://ads.test/x", "news.test", RequestType.Popup));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "news.test", RequestType.Script));
+        Assert.False(e.ShouldBlock("https://login.ads.test/x", "news.test", RequestType.Popup));
+        Assert.False(e.ShouldBlock("https://ads.test/x", "www.ads.test", RequestType.Popup));
+        Assert.True(e.ShouldBlock("https://a.test/popunder?1", "news.test", RequestType.Popup));
+    }
+
+    [Fact]
     public void ExceptionsWithConditions()
     {
         var e = Engine("||video.test/ads/", "@@||video.test/ads/player.js$script,domain=tv.test", "@@||video.test^$~third-party");

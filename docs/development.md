@@ -102,4 +102,13 @@ These environment variables each take a file path and write a log there:
 
 Blocked requests get harmless stand-ins (an empty script, a 1×1 GIF, `{}`) rather than errors. A URL that keeps getting re-requested gets its answer held for 30 seconds, so ad scripts with retry loops sit idle instead of spinning the CPU.
 
-The blocker understands host rules (`||host^`, optionally with a plain path prefix like `||host/ads/`), hosts-file lines, `@@` exceptions, `$third-party` and simple element hiding. Rules with wildcards inside the path, regexes, `$domain=` and similar options, procedural element hiding and scriptlets are skipped. Resource-type options such as `$script` or `$image` are treated as "any type".
+The blocker (`Halcyon.Core/FilterEngine.cs`) understands:
+
+- rules for a host (`||host^`, `||host/ads/`) and patterns for any (`/ads.js`, `-banner-*/top^`), with `*`, `^` and `|`; also hosts-file lines
+- `@@` exceptions
+- `$third-party` and `$~third-party`, `$domain=`, the resource types (`$script`, `$~image`, ...) and `$popup`
+- simple element hiding, and `$elemhide` and `$generichide` exceptions to it
+
+It skips regexes, `$document` rules that block whole pages, procedural element hiding, scriptlets, and any rule with an option it doesn't know. `FilterEngine.SkippedCount` says how many network rules that is: about 660 of 119,500 in EasyList and EasyPrivacy at the end of 2026.
+
+Rules for a host are found through the request's parent domains. Patterns are filed under one word they need (`RuleTable`), so a check tries a handful of rules and takes about 6 µs.

@@ -24,6 +24,13 @@ public class PopupTests
     [InlineData("https://example/", false)]             // but not the other way round
     public void AllowedSitesOpenPopups(string page, bool opens) => Assert.Equal(opens, Allows(false, page, "bank.example"));
 
+    [Theory]
+    [InlineData("https://news.example/", false)]
+    [InlineData("https://bank.example/", true)]          // you allowed this site
+    [InlineData("halcyon://bookmarks/", true)]
+    public void AClickDoesntOpenAnAd(string page, bool opens) =>
+        Assert.Equal(opens, PopupPolicy.Allows(true, page, site => site == "bank.example", isAd: true));
+
     [Fact]
     public void HalcyonsOwnPagesArentBlocked() => Assert.True(Allows(false, "halcyon://settings/"));
 

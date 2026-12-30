@@ -5,7 +5,7 @@ using Halcyon.Core;
 
 namespace Halcyon.App.Browser;
 
-/// <summary>Popups the current page tried to open by itself. <paramref name="Url"/> is the last one that can still be opened.</summary>
+/// <summary>Popups the current page tried to open: any it opened by itself, and ads. <paramref name="Url"/> is the last one that can still be opened.</summary>
 internal sealed record BlockedPopups(string? Site, string? Url, int Count);
 
 /// <summary>Popup blocking: decides for each new window a page asks for (the rules are in <see cref="PopupPolicy"/>).</summary>
@@ -23,7 +23,8 @@ internal sealed partial class BrowserTab
     private void OnNewWindowRequested(CoreWebView2NewWindowRequestedEventArgs e)
     {
         var page = Core?.Source;
-        if (PopupPolicy.Allows(e.IsUserInitiated, page, IsPopupSite)) { NewWindowRequested?.Invoke(this, e); return; }
+        var isAd = AppServices.AdBlock.ShouldBlock(e.Uri, Host, RequestType.Popup);
+        if (PopupPolicy.Allows(e.IsUserInitiated, page, IsPopupSite, isAd)) { NewWindowRequested?.Invoke(this, e); return; }
         e.Handled = true; // with no window given, window.open() returns null, as with any popup blocker
         BlockedPopups = new BlockedPopups(PopupPolicy.SiteOf(page), PopupPolicy.CanOpenLater(e.Uri) ? e.Uri : BlockedPopups?.Url,
             (BlockedPopups?.Count ?? 0) + 1);
