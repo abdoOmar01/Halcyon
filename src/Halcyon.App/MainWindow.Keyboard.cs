@@ -24,10 +24,21 @@ public partial class MainWindow
     /// get past the next one.
     /// </summary>
     private BrowserTab? _keepInStrip;
+    private bool _inStripKey;
+
+    /// <summary>Whether going to this tab leaves the keyboard in the strip. Clicking into the page doesn't always tell WPF, so look where it is.</summary>
+    private bool StaysInStrip(BrowserTab tab) => tab == _keepInStrip && (_inStripKey || TabStrip.IsKeyboardFocusWithin);
 
     private void TabStrip_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.OriginalSource is not ListBoxItem { DataContext: BrowserTab tab }) return;
+        _inStripKey = true;
+        try { OnStripKey(tab, e); }
+        finally { _inStripKey = false; }
+    }
+
+    private void OnStripKey(BrowserTab tab, KeyEventArgs e)
+    {
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key is (Key.PageUp or Key.PageDown))
         {
             // The list would take these for itself (a page of tabs up or down). Moving the tab makes its item anew, without the focus.

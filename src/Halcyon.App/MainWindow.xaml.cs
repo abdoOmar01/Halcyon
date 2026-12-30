@@ -351,7 +351,7 @@ public partial class MainWindow : Window
         else if (!WebHost.Children.Contains(tab.View)) WebHost.Children.Add(tab.View); // it comes from another window
         ShowSelected();
         await tab.InitializeAsync(navigate);
-        if (tab == _vm.SelectedTab && tab != _keepInStrip) FocusContent();
+        if (tab == _vm.SelectedTab && !StaysInStrip(tab)) FocusContent();
         PrepareSpare();
     }
 
@@ -468,7 +468,7 @@ public partial class MainWindow : Window
         UpdateShield();
         UpdateOmniboxVisibility();
         UpdatePopupBar();
-        if (_watchedTab?.Core is not null && !_vm.IsTabOverviewOpen && _watchedTab != _keepInStrip) FocusContent();
+        if (_watchedTab?.Core is not null && !_vm.IsTabOverviewOpen && !StaysInStrip(_watchedTab)) FocusContent();
     }
 
     private void OnSelectedTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
