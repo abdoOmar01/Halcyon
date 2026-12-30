@@ -32,7 +32,8 @@
 
         <!-- The Halcyon orb: opens the Tab Overview. Content (if any) shows as a small count badge. -->
         <Style x:Key="HalcyonOrbButton" TargetType="Button">
-            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="c:KeyboardFocus.Only" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingRound}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="ToolTip" Value="All tabs (Ctrl+Shift+A)"/>
             <Setter Property="AutomationProperties.Name" Value="Tab overview"/>
@@ -135,6 +136,8 @@
         <KeyBinding Key="F3" Command="{Binding FindCommand}"/>
         <KeyBinding Key="F9" Command="{Binding ToggleReaderCommand}"/>
         <KeyBinding Modifiers="Ctrl+Shift" Key="A" Command="{Binding ToggleTabOverviewCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="PageUp" Command="{Binding ShiftTabCommand}" CommandParameter="-1"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="PageDown" Command="{Binding ShiftTabCommand}" CommandParameter="1"/>
         <KeyBinding Modifiers="Ctrl" Key="D1" Command="{Binding SelectTabNumberCommand}" CommandParameter="1"/>
         <KeyBinding Modifiers="Ctrl" Key="D2" Command="{Binding SelectTabNumberCommand}" CommandParameter="2"/>
         <KeyBinding Modifiers="Ctrl" Key="D3" Command="{Binding SelectTabNumberCommand}" CommandParameter="3"/>
@@ -174,7 +177,8 @@
                          HorizontalAlignment="Left" Margin="0,0,80,0" FocusVisualStyle="{x:Null}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          WindowChrome.IsHitTestVisibleInChrome="True"
-                         PreviewMouseDown="TabStrip_PreviewMouseDown">
+                         PreviewMouseDown="TabStrip_PreviewMouseDown"
+                         PreviewKeyDown="TabStrip_PreviewKeyDown" GotKeyboardFocus="TabStrip_GotKeyboardFocus" LostKeyboardFocus="TabStrip_LostKeyboardFocus">
                     <ListBox.Template>
                         <ControlTemplate TargetType="ListBox">
                             <ItemsPresenter/>
@@ -183,6 +187,41 @@
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource TabItemStyle}">
                             <Setter Property="c:TabStripPanel.Pinned" Value="{Binding IsPinned}"/>
+                            <!-- On the tab itself, not on what's in it, so that the menu key finds it -->
+                            <Setter Property="ContextMenu">
+                                <Setter.Value>
+                                <ContextMenu>
+                                    <MenuItem Header="New tab" InputGestureText="Ctrl+T"
+                                              Command="{Binding Data.NewTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Reload"
+                                              Command="{Binding Data.ReloadCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReload}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Duplicate"
+                                              Command="{Binding Data.DuplicateTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconDuplicate}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Move to new window"
+                                              Command="{Binding Data.MoveToNewWindowCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconWindow}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Command="{Binding Data.TogglePinCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
+                                        <MenuItem.Style>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="Pin tab"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Header" Value="Unpin tab"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </MenuItem.Style>
+                                        <MenuItem.Icon><Path Data="{StaticResource IconPushpin}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Mute / unmute site"
+                                              Command="{Binding Data.ToggleMuteCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconSpeaker}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Close tab" InputGestureText="Ctrl+W"
+                                              Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconClose}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Close other tabs"
+                                              Command="{Binding Data.CloseOtherTabsCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconCloseOthers}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Reopen closed tab" InputGestureText="Ctrl+Shift+T"
+                                              Command="{Binding Data.ReopenClosedTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReopen}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
+                                </ContextMenu>
+                                </Setter.Value>
+                            </Setter>
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemsPanel>
@@ -199,39 +238,6 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Grid.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="New tab" InputGestureText="Ctrl+T"
-                                                  Command="{Binding Data.NewTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconPlus}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Header="Reload"
-                                                  Command="{Binding Data.ReloadCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReload}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Header="Duplicate"
-                                                  Command="{Binding Data.DuplicateTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconDuplicate}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Header="Move to new window"
-                                                  Command="{Binding Data.MoveToNewWindowCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconWindow}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Command="{Binding Data.TogglePinCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}">
-                                            <MenuItem.Style>
-                                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                                                    <Setter Property="Header" Value="Pin tab"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="Header" Value="Unpin tab"/></DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </MenuItem.Style>
-                                            <MenuItem.Icon><Path Data="{StaticResource IconPushpin}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon>
-                                        </MenuItem>
-                                        
-                                        <MenuItem Header="Mute / unmute site"
-                                                  Command="{Binding Data.ToggleMuteCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconSpeaker}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <Separator/>
-                                        <MenuItem Header="Close tab" InputGestureText="Ctrl+W"
-                                                  Command="{Binding Data.CloseTabCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconClose}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Header="Close other tabs"
-                                                  Command="{Binding Data.CloseOtherTabsCommand, Source={StaticResource Vm}}" CommandParameter="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconCloseOthers}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                        <MenuItem Header="Reopen closed tab" InputGestureText="Ctrl+Shift+T"
-                                                  Command="{Binding Data.ReopenClosedTabCommand, Source={StaticResource Vm}}"><MenuItem.Icon><Path Data="{StaticResource IconReopen}" Style="{StaticResource MenuIconPath}"/></MenuItem.Icon></MenuItem>
-                                    </ContextMenu>
-                                </Grid.ContextMenu>
 
                                 <!-- favicon / spinner / globe -->
                                 <Grid x:Name="TabIcon" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center">
@@ -607,7 +613,9 @@
                     <TextBlock Text="Press Ctrl+D or ☆ to bookmark a page — it shows up here." Margin="4,4"
                                Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic"
                                Visibility="{Binding Bookmarks.Count, Converter={StaticResource NotVis}}"/>
-                    <ItemsControl ItemsSource="{Binding Bookmarks}">
+                    <!-- One Tab stop: the arrow keys go along it -->
+                    <ItemsControl x:Name="BookmarksBar" ItemsSource="{Binding Bookmarks}" Focusable="False" PreviewKeyDown="BookmarksBar_PreviewKeyDown"
+                                  KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel Height="26" ClipToBounds="True"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
@@ -794,10 +802,11 @@
             </Popup>
 
             <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}" Placement="Bottom"
-                   HorizontalOffset="-300" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
-                <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                   HorizontalOffset="-300" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="DownloadsPopup_Opened">
+                <c:FlyoutPanel x:Name="DownloadsPanel" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="DownloadsPanel_KeyDown" AutomationProperties.Name="Downloads"
+                        KeyboardNavigation.TabNavigation="Cycle" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="10" Margin="8,2,8,12" Width="340">
-                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                    <c:FlyoutPanel.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></c:FlyoutPanel.Effect>
                     <StackPanel>
                         <Grid Margin="2,0,0,8">
                             <TextBlock Text="Downloads" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
@@ -807,8 +816,8 @@
                         </Grid>
                         <TextBlock Text="Nothing downloaded yet." Margin="2,4" Foreground="{DynamicResource SubtleTextBrush}"
                                    Visibility="{Binding Downloads.Count, Converter={StaticResource NotVis}}"/>
-                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Downloads}">
+                        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Downloads}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type svc:DownloadItem}">
                                         <Border CornerRadius="8" Padding="8,6" Margin="0,0,0,4" Background="{DynamicResource TabInactiveBrush}"
@@ -852,16 +861,16 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </StackPanel>
-                </Border>
+                </c:FlyoutPanel>
             </Popup>
 
             <!-- ===== Site info: the padlock's flyout (DataContext = a SiteInfo, set when it opens) ===== -->
             <Popup x:Name="SiteInfoPopup" PlacementTarget="{Binding ElementName=OmniboxFrame}" Placement="Bottom" HorizontalOffset="-8"
                    AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="SiteInfoPopup_Opened">
-                <Border x:Name="SiteInfoPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                <c:FlyoutPanel x:Name="SiteInfoPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="350"
-                        Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="Site information panel">
-                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="Site information panel">
+                    <c:FlyoutPanel.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></c:FlyoutPanel.Effect>
                     <StackPanel>
                         <!-- Header: a glossy orb with the lock, the site, and the verdict -->
                         <Grid>
@@ -939,7 +948,7 @@
                         <!-- Permissions this site has been given or refused -->
                         <StackPanel Visibility="{Binding HasPermissions, Converter={StaticResource Vis}}">
                             <TextBlock Text="Permissions" FontWeight="SemiBold" Margin="0,12,0,4" Foreground="{DynamicResource TextBrush}"/>
-                            <ItemsControl ItemsSource="{Binding Permissions}">
+                            <ItemsControl ItemsSource="{Binding Permissions}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Margin="0,1">
@@ -966,16 +975,16 @@
                                 Content="{Binding ClearText}" Command="{Binding ClearDataCommand}" IsEnabled="{Binding CanClear}"
                                 ToolTip="Signs you out of this site and removes what it stored on your PC"/>
                     </StackPanel>
-                </Border>
+                </c:FlyoutPanel>
             </Popup>
 
             <!-- ===== Passwords: the key button's flyout (save a login, or fill one; filled in by MainWindow.Vault.cs) ===== -->
             <Popup x:Name="VaultPopup" PlacementTarget="{Binding ElementName=KeyButton}" Placement="Bottom"
                    AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="VaultPopup_Opened">
-                <Border x:Name="VaultPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
+                <c:FlyoutPanel x:Name="VaultPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="330"
-                        Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords panel">
-                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></Border.Effect>
+                        KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords panel">
+                    <c:FlyoutPanel.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.3"/></c:FlyoutPanel.Effect>
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -1007,7 +1016,7 @@
                             <TextBox x:Name="VaultPass" Style="{StaticResource AeroTextBox}" IsReadOnly="True" AutomationProperties.Name="Password to save"/>
                             <TextBlock x:Name="VaultOfferNote" TextWrapping="Wrap" FontSize="12" Margin="2,8,0,0" Foreground="{DynamicResource SubtleTextBrush}"/>
                             <Grid Margin="0,12,0,0">
-                                <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="8,5" Focusable="True" HorizontalAlignment="Left"
+                                <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="8,5" HorizontalAlignment="Left"
                                         Click="VaultNever_Click" ToolTip="Don't offer to save passwords on this site">
                                     <TextBlock Text="Never for this site" Foreground="{DynamicResource SubtleTextBrush}"/>
                                 </Button>
@@ -1021,10 +1030,10 @@
                         <!-- Fill a saved login -->
                         <StackPanel x:Name="VaultFill" Margin="0,10,0,0">
                             <TextBlock x:Name="VaultFillNote" TextWrapping="Wrap" FontSize="12" Margin="2,0,0,6" Foreground="{DynamicResource SubtleTextBrush}"/>
-                            <ItemsControl x:Name="VaultList">
+                            <ItemsControl x:Name="VaultList" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Focusable="True" Padding="10,6" Margin="0,1"
+                                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Padding="10,6" Margin="0,1"
                                                 Click="VaultFillItem_Click" AutomationProperties.Name="{Binding Name}" ToolTip="Fill in this login">
                                             <Grid Width="278">
                                                 <Grid.ColumnDefinitions>
@@ -1048,14 +1057,14 @@
                         </StackPanel>
 
                         <Border Height="1" Margin="0,12,0,8" Background="{DynamicResource TabBorderBrush}" Opacity="0.7"/>
-                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" Focusable="True" HorizontalAlignment="Left" Padding="8,5" Click="VaultManage_Click">
+                        <Button Style="{StaticResource GlassButton}" Width="Auto" Height="Auto" HorizontalAlignment="Left" Padding="8,5" Click="VaultManage_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconGear}" Style="{StaticResource MenuIconPath}" Margin="0,0,7,0"/>
                                 <TextBlock Text="Manage passwords" Foreground="{DynamicResource TextBrush}"/>
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                </Border>
+                </c:FlyoutPanel>
             </Popup>
 
             <!-- ===== Link-hover status: a small glass pill at the bottom of the page (placed in code) ===== -->

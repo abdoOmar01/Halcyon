@@ -359,6 +359,13 @@ internal sealed partial class MainViewModel : ObservableObject, IBrowserShell, I
         return true;
     }
 
+    /// <summary>Ctrl+Shift+PageUp / PageDown: what dragging a tab along the strip does.</summary>
+    [RelayCommand]
+    private void ShiftTab(string by)
+    {
+        if (SelectedTab is { } tab && int.TryParse(by, out var steps)) MoveTab(tab, Tabs.IndexOf(tab) + steps);
+    }
+
     [RelayCommand]
     private void TogglePin(BrowserTab? tab)
     {

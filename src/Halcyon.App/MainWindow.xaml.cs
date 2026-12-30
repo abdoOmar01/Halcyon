@@ -65,7 +65,7 @@ public partial class MainWindow : Window
         _vm.PropertyChanged += OnViewModelPropertyChanged;
         _vm.CloseWindowRequested += Close;
         _vm.FullScreenRequested += SetFullScreen;
-        _vm.DownloadStarted += _ => DownloadsPopup.IsOpen = true;
+        _vm.DownloadStarted += _ => ShowDownloadsByItself();
         ThemeManager.Changed += ApplyBackdrop;
 
         // A window restored maximized starts that way (no StateChanged), so apply the maximized inset here too.
@@ -86,10 +86,13 @@ public partial class MainWindow : Window
         };
         UpdateOmniboxHint();
 
-        // Ctrl+L / Alt+D / F6 focus the address bar.
+        // Ctrl+L / Alt+D focus the address bar.
         InputBindings.Add(new KeyBinding(new RelayAction(FocusOmnibox), Key.L, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayAction(FocusOmnibox), Key.D, ModifierKeys.Alt));
-        InputBindings.Add(new KeyBinding(new RelayAction(FocusOmnibox), Key.F6, ModifierKeys.None));
+        // F6 goes round the window (MainWindow.Keyboard.cs): from the page, the address bar comes first.
+        InputBindings.Add(new KeyBinding(new RelayAction(() => NextPart(1)), Key.F6, ModifierKeys.None));
+        InputBindings.Add(new KeyBinding(new RelayAction(() => NextPart(-1)), Key.F6, ModifierKeys.Shift));
+        InputBindings.Add(new KeyBinding(new RelayAction(OpenMenuFromKeyboard), Key.F, ModifierKeys.Alt));
         InputBindings.Add(new KeyBinding(new RelayAction(() => DownloadsPopup.IsOpen = !DownloadsPopup.IsOpen), Key.J, ModifierKeys.Control | ModifierKeys.Shift));
 
         _vm.FindRequested += ShowFind;
@@ -344,7 +347,7 @@ public partial class MainWindow : Window
         else if (!WebHost.Children.Contains(tab.View)) WebHost.Children.Add(tab.View); // it comes from another window
         ShowSelected();
         await tab.InitializeAsync(navigate);
-        if (tab == _vm.SelectedTab) FocusContent();
+        if (tab == _vm.SelectedTab && tab != _keepInStrip) FocusContent();
         PrepareSpare();
     }
 
@@ -461,7 +464,7 @@ public partial class MainWindow : Window
         UpdateShield();
         UpdateOmniboxVisibility();
         UpdatePopupBar();
-        if (_watchedTab?.Core is not null && !_vm.IsTabOverviewOpen) FocusContent();
+        if (_watchedTab?.Core is not null && !_vm.IsTabOverviewOpen && _watchedTab != _keepInStrip) FocusContent();
     }
 
     private void OnSelectedTabPropertyChanged(object? sender, PropertyChangedEventArgs e)

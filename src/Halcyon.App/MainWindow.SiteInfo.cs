@@ -13,9 +13,6 @@ public partial class MainWindow
     private DateTime _siteInfoClosedAt;
     private bool _siteInfoWatched;
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr SetFocus(IntPtr hwnd);
-
     // ---- Site info -----------------------------------------------------------------------------
 
     private void SiteInfoButton_Click(object sender, RoutedEventArgs e)
@@ -38,18 +35,13 @@ public partial class MainWindow
     }
 
     /// <summary>Takes the keyboard from the page, so Esc closes the flyout (and clicking back into the page does too).</summary>
-    private void SiteInfoPopup_Opened(object? sender, EventArgs e)
-    {
-        // WPF focus alone is logical: Windows' focus would stay in the page's own window, which keeps the keys.
-        if (PresentationSource.FromVisual(SiteInfoPanel) is System.Windows.Interop.HwndSource source) SetFocus(source.Handle);
-        SiteInfoPanel.Focus();
-    }
+    private void SiteInfoPopup_Opened(object? sender, EventArgs e) => GiveKeyboard(SiteInfoPanel);
 
     private void SiteInfoPanel_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
         SiteInfoPopup.IsOpen = false;
-        FocusContent();
+        ReturnFromFlyout();
         e.Handled = true;
     }
 

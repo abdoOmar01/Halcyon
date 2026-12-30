@@ -127,16 +127,16 @@ public partial class MainWindow
 
     private void VaultPopup_Opened(object? sender, EventArgs e)
     {
-        if (PresentationSource.FromVisual(VaultPanel) is System.Windows.Interop.HwndSource source) SetFocus(source.Handle);
-        if (VaultOffer.Visibility == Visibility.Visible) { VaultUser.Focus(); VaultUser.SelectAll(); }
-        else VaultPanel.Focus();
+        var offer = VaultOffer.Visibility == Visibility.Visible;
+        GiveKeyboard(VaultPanel, offer ? VaultUser : null);
+        if (offer) VaultUser.SelectAll();
     }
 
     private void VaultPanel_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
         VaultPopup.IsOpen = false;
-        FocusContent();
+        ReturnFromFlyout();
         e.Handled = true;
     }
 

@@ -185,7 +185,8 @@ public partial class TabOverview : UserControl
         NewCardHeight = PreviewHeight + 34 + 6;
     }
 
-    private void FocusSelected()
+    /// <summary>To the cards, or to the search box if there are none.</summary>
+    internal void FocusSelected()
     {
         if (Cards.Items.Count == 0) { Search.Focus(); return; }
         if (Cards.ItemContainerGenerator.ContainerFromItem(Cards.SelectedItem ?? Cards.Items[0]) is ListBoxItem item)
