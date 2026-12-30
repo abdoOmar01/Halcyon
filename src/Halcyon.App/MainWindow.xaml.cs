@@ -29,9 +29,6 @@ public partial class MainWindow : Window
     private bool _settingOmniboxText;
     private (WindowState State, WindowStyle Style)? _beforeFullScreen;
 
-    private static readonly Brush GoldStar = new LinearGradientBrush(
-        Color.FromRgb(0xFF, 0xE8, 0x7A), Color.FromRgb(0xF2, 0xA9, 0x1E), 90);
-
     internal MainWindow(bool isPrivate = false, string? startupUrl = null, SessionWindow? restore = null, BrowserTab? moving = null)
     {
         InitializeComponent();
@@ -44,7 +41,7 @@ public partial class MainWindow : Window
         if (isPrivate)
         {
             // Window-level palette: wins over the app theme for everything in this window.
-            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Private.xaml") });
+            ThemeManager.ApplyPrivate(Resources);
             SetBinding(TitleProperty, new System.Windows.Data.Binding("SelectedTab.Title")
             {
                 StringFormat = "{0} — Halcyon (Private)",
@@ -157,7 +154,9 @@ public partial class MainWindow : Window
 
     private void ApplyBackdrop()
     {
-        var ok = Dwm.Apply(this, Dwm.Backdrop.Acrylic, IsPrivate || ThemeManager.IsDark);
+        if (IsPrivate) ThemeManager.ApplyPrivate(Resources); // a contrast theme may have come or gone
+        var contrast = ThemeManager.IsContrast;
+        var ok = Dwm.Apply(this, contrast ? Dwm.Backdrop.None : Dwm.Backdrop.Acrylic, ThemeManager.IsDark || (IsPrivate && !contrast)) && !contrast;
         Dwm.HideNativeCaptionButtons(this);
         Frame.SetResourceReference(Border.BackgroundProperty, ok ? "FrameBrush" : "FallbackFrameBrush");
     }
@@ -298,7 +297,7 @@ public partial class MainWindow : Window
     }
 
     private static void Fade(UIElement element, double to, int ms) =>
-        element.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms))
+        element.BeginAnimation(OpacityProperty, new DoubleAnimation(to, Motion.Time(ms))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         });
@@ -307,6 +306,7 @@ public partial class MainWindow : Window
     private Task ZoomAsync(ImageSource? image, Rect from, Rect to, double fromRadius, double toRadius, int ms)
     {
         ZoomLayer.Children.Clear();
+        if (!Motion.On) return Task.CompletedTask;
         // Lay the panel out once, at the larger rectangle, and animate only its render transform (scale + move):
         // no layout pass and no re-rendered shadow per frame, and the cached bitmap is only ever scaled down.
         var big = from.Width * from.Height >= to.Width * to.Height ? from : to;
@@ -487,9 +487,9 @@ public partial class MainWindow : Window
     private void UpdateStar()
     {
         var on = _vm.SelectedTab?.IsBookmarked == true;
-        StarIcon.Fill = on ? GoldStar : null;
-        StarIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on ? "TextBrush" : "IconBrush");
-        if (on) StarIcon.Stroke = new SolidColorBrush(Color.FromRgb(0xC8, 0x86, 0x10));
+        if (on) StarIcon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "StarBrush");
+        else StarIcon.Fill = null;
+        StarIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on ? "StarEdgeBrush" : "IconBrush");
         StarButton.ToolTip = on ? "Remove this bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
         AutomationProperties.SetName(StarButton, on ? "Bookmarked. Remove this bookmark" : "Bookmark this page");
     }
@@ -530,7 +530,7 @@ public partial class MainWindow : Window
         var show = !IsOnNewTabPage;
         if (show == _omniboxShown) return;
         _omniboxShown = show;
-        var fade = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(150));
+        var fade = new DoubleAnimation(show ? 1 : 0, Motion.Time(150));
         if (show) OmniboxFrame.Visibility = Visibility.Visible;
         else
         {
@@ -852,11 +852,17 @@ public partial class MainWindow : Window
         var anim = new DoubleAnimation(-220, 1, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever };
         void Restart()
         {
+            // Animations off in Windows: a still line along the whole bar while a page loads.
+            ProgressStreak.Width = Motion.On ? 220 : ActualWidth;
+            if (!Motion.On) { ProgressStreak.BeginAnimation(Canvas.LeftProperty, null); Canvas.SetLeft(ProgressStreak, 0); return; }
             anim.To = Math.Max(ActualWidth, 400);
             ProgressStreak.BeginAnimation(Canvas.LeftProperty, anim);
         }
         Restart();
         SizeChanged += (_, _) => Restart();
+        void OnMotionChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(Restart);
+        Motion.StaticPropertyChanged += OnMotionChanged;
+        Closed += (_, _) => Motion.StaticPropertyChanged -= OnMotionChanged;
     }
 
     private sealed class RelayAction(Action action) : ICommand

@@ -24,8 +24,8 @@
                        Visibility="{Binding Favicon, Converter={StaticResource Vis}}" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </DockPanel>
-            <Border x:Name="Refusal" Visibility="Collapsed" CornerRadius="6" Background="{StaticResource CaptionCloseBrush}" Margin="2,4,2,1" Padding="8,4">
-                <TextBlock x:Name="RefusalText" Foreground="White" TextWrapping="Wrap"/>
+            <Border x:Name="Refusal" Visibility="Collapsed" CornerRadius="6" Background="{DynamicResource CaptionCloseBrush}" Margin="2,4,2,1" Padding="8,4">
+                <TextBlock x:Name="RefusalText" Foreground="{DynamicResource OnOrbBrush}" TextWrapping="Wrap"/>
             </Border>
         </StackPanel>
     </Border>

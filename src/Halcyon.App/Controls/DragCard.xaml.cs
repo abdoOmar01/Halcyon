@@ -14,7 +14,7 @@ public partial class DragCard : Window
     {
         InitializeComponent();
         // Private tabs keep their window's violet.
-        if (tab.IsPrivate) Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Private.xaml") });
+        if (tab.IsPrivate) Services.ThemeManager.ApplyPrivate(Resources);
         DataContext = tab;
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         Desktop.MakeClickThrough(_hwnd);

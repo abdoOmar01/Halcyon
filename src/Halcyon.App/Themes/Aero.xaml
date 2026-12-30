@@ -112,7 +112,33 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- The same in every theme, but not with a Windows contrast theme: Services/ContrastPalette.cs replaces them, and the gloss above.
+         So use them with DynamicResource. -->
     <SolidColorBrush x:Key="FocusEdgeBrush" Color="#E6FFFFFF"/>
+    <SolidColorBrush x:Key="OnOrbBrush" Color="White"/>
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#FFC4452B"/>
+    <SolidColorBrush x:Key="HighlightEdgeBrush" Color="Transparent"/>
+    <SolidColorBrush x:Key="TrackBrush" Color="#40FFFFFF"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#30FFFFFF"/>
+    <SolidColorBrush x:Key="CardRingBrush" Color="White"/>
+    <SolidColorBrush x:Key="CardHoverBrush" Color="#E6FFFFFF"/>
+    <SolidColorBrush x:Key="CaptionEdgeBrush" Color="#80203A5A"/>
+    <SolidColorBrush x:Key="ButtonTextBrush" Color="#FF1A2B40"/>
+    <LinearGradientBrush x:Key="ButtonFaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FAFFFFFF" Offset="0"/>
+        <GradientStop Color="#C8FFFFFF" Offset="0.49"/>
+        <GradientStop Color="#B8DDEBF7" Offset="0.5"/>
+        <GradientStop Color="#E0F0F8FF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="StarBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FFFFE87A" Offset="0"/>
+        <GradientStop Color="#FFF2A91E" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="StarEdgeBrush" Color="#FFC88610"/>
+    <RadialGradientBrush x:Key="OverviewLightBrush" Center="0.5,0" GradientOrigin="0.5,0" RadiusX="0.8" RadiusY="0.7">
+        <GradientStop Color="#55FFFFFF" Offset="0"/>
+        <GradientStop Color="#00FFFFFF" Offset="1"/>
+    </RadialGradientBrush>
 
     <Style x:Key="IconPath" TargetType="Path">
         <Setter Property="Stretch" Value="Uniform"/>
@@ -191,7 +217,7 @@
                         <Ellipse x:Name="rim" StrokeThickness="1.6" Opacity="0" IsHitTestVisible="False">
                             <Ellipse.Stroke><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Stroke>
                         </Ellipse>
-                        <Ellipse Margin="4,2,4,15" Fill="{StaticResource GlossBrush}" Opacity="0.95"/>
+                        <Ellipse Margin="4,2,4,15" Fill="{DynamicResource GlossBrush}" Opacity="0.95"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Ellipse x:Name="press" Fill="#33001030" Visibility="Collapsed"/>
                     </Grid>
@@ -200,18 +226,18 @@
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
-                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
-                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
+                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
+                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
+                                        <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
+                                        <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
@@ -221,7 +247,7 @@
                         </Trigger>
                         <!-- Disabled = grey glass, so it doesn't look clickable (a faded blue orb still did) -->
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="body" Property="Fill" Value="{StaticResource OrbDisabledBrush}"/>
+                            <Setter TargetName="body" Property="Fill" Value="{DynamicResource OrbDisabledBrush}"/>
                             <Setter TargetName="body" Property="Stroke" Value="#FF6E7B8A"/>
                             <Setter TargetName="root" Property="Opacity" Value="0.6"/>
                         </Trigger>
@@ -231,7 +257,7 @@
         </Setter>
     </Style>
     <Style x:Key="OrbIcon" TargetType="Path">
-        <Setter Property="Fill" Value="White"/>
+        <Setter Property="Fill" Value="{DynamicResource OnOrbBrush}"/>
         <Setter Property="Stretch" Value="Uniform"/>
         <Setter Property="Width" Value="15"/>
         <Setter Property="Height" Value="15"/>
@@ -249,14 +275,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <Grid x:Name="root" Width="36" Height="20" Background="Transparent">
-                        <Border x:Name="track" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}" Background="#40FFFFFF"/>
+                        <Border x:Name="track" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}" Background="{DynamicResource TrackBrush}"/>
                         <Border x:Name="fill" CornerRadius="10" Background="{DynamicResource AccentBrush}" Opacity="0"/>
-                        <Border CornerRadius="9,9,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{StaticResource SoftGlossBrush}" Opacity="0.6"/>
+                        <Border CornerRadius="9,9,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{DynamicResource SoftGlossBrush}" Opacity="0.6"/>
                         <Grid x:Name="knob" Width="16" Height="16" Margin="2,0" HorizontalAlignment="Left">
                             <Ellipse Fill="White" Stroke="{DynamicResource TabBorderBrush}" StrokeThickness="0.8">
                                 <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.3"/></Ellipse.Effect>
                             </Ellipse>
-                            <Ellipse Margin="3,1.5,3,8" Fill="{StaticResource GlossBrush}" Opacity="0.8"/>
+                            <Ellipse Margin="3,1.5,3,8" Fill="{DynamicResource GlossBrush}" Opacity="0.8"/>
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -286,13 +312,14 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ButtonBase">
                     <Grid x:Name="root" Background="Transparent">
-                        <Border x:Name="face" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}"/>
+                        <Border x:Name="face" CornerRadius="6" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
                         <Border x:Name="gloss" CornerRadius="5,5,0,0" Margin="1,1,1,0" Height="13" VerticalAlignment="Top"
-                                Background="{StaticResource SoftGlossBrush}" Opacity="0"/>
+                                Background="{DynamicResource SoftGlossBrush}" Opacity="0"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -331,7 +358,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="root">
                         <Border x:Name="face" Background="{TemplateBinding Background}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
-                        <Border Background="{StaticResource GlossBrush}" Opacity="0.75" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border Background="{DynamicResource GlossBrush}" Opacity="0.75" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -365,7 +392,7 @@
         <GradientStop Color="#FFDE6F4A" Offset="1"/>
     </LinearGradientBrush>
     <Style x:Key="CaptionGlyph" TargetType="Path">
-        <Setter Property="Stroke" Value="White"/>
+        <Setter Property="Stroke" Value="{DynamicResource OnOrbBrush}"/>
         <Setter Property="StrokeThickness" Value="1.6"/>
         <Setter Property="Width" Value="10"/>
         <Setter Property="Height" Value="10"/>
@@ -390,7 +417,8 @@
                         <Border x:Name="face" CornerRadius="8,8,0,0" BorderThickness="1,1,1,0"
                                 BorderBrush="{DynamicResource TabBorderBrush}" Background="{DynamicResource TabInactiveBrush}"/>
                         <Border x:Name="gloss" CornerRadius="7,7,0,0" Margin="1,1,1,0" Height="13" VerticalAlignment="Top"
-                                Background="{StaticResource SoftGlossBrush}" Opacity="0.7"/>
+                                Background="{DynamicResource SoftGlossBrush}" Opacity="0.7"/>
+                        <Border x:Name="edge" CornerRadius="8,8,0,0" BorderThickness="3,3,3,0" BorderBrush="{DynamicResource HighlightEdgeBrush}" Visibility="Collapsed"/>
                         <ContentPresenter Margin="9,0,4,0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -400,6 +428,7 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="face" Property="Background" Value="{DynamicResource TabActiveBrush}"/>
                             <Setter TargetName="gloss" Property="Opacity" Value="0.25"/>
+                            <Setter TargetName="edge" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="root" Property="Margin" Value="0,2,0,-1"/>
                             <Setter Property="Panel.ZIndex" Value="10"/>
                             <Setter TargetName="root" Property="Effect">
@@ -427,8 +456,8 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Fill" Value="{StaticResource CaptionCloseBrush}"/>
-                            <Setter TargetName="glyph" Property="Stroke" Value="White"/>
+                            <Setter TargetName="bg" Property="Fill" Value="{DynamicResource CaptionCloseBrush}"/>
+                            <Setter TargetName="glyph" Property="Stroke" Value="{DynamicResource OnOrbBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -467,7 +496,7 @@
                         <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3"/></Border.Effect>
                         <Grid>
                             <Border CornerRadius="7,7,0,0" Height="18" VerticalAlignment="Top" Margin="-3,-3,-3,0"
-                                    Background="{StaticResource SoftGlossBrush}" Opacity="0.55" IsHitTestVisible="False"/>
+                                    Background="{DynamicResource SoftGlossBrush}" Opacity="0.55" IsHitTestVisible="False"/>
                             <StackPanel IsItemsHost="True"/>
                         </Grid>
                     </Border>
@@ -477,7 +506,7 @@
     </Style>
     <!-- Menu items: icon/check column, header, shortcut; submenu headers get an arrow and a glass flyout -->
     <ControlTemplate x:Key="MenuItemTemplate" TargetType="MenuItem">
-        <Border x:Name="bd" CornerRadius="5" Padding="8,6" MinWidth="200" Background="Transparent">
+        <Border x:Name="bd" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Padding="7,5" MinWidth="200" Background="Transparent">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="26"/>
@@ -499,6 +528,7 @@
             </Trigger>
             <Trigger Property="IsHighlighted" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource HighlightEdgeBrush}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
@@ -508,7 +538,7 @@
 
     <ControlTemplate x:Key="SubmenuHeaderTemplate" TargetType="MenuItem">
         <Grid>
-            <Border x:Name="bd" CornerRadius="5" Padding="8,6" MinWidth="200" Background="Transparent">
+            <Border x:Name="bd" CornerRadius="5" BorderThickness="1" BorderBrush="Transparent" Padding="7,5" MinWidth="200" Background="Transparent">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="26"/>
@@ -521,7 +551,7 @@
                 </Grid>
             </Border>
             <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-4" VerticalOffset="-6" AllowsTransparency="True"
-                   IsOpen="{TemplateBinding IsSubmenuOpen}" Focusable="False" PopupAnimation="Fade">
+                   IsOpen="{TemplateBinding IsSubmenuOpen}" Focusable="False" PopupAnimation="{x:Static c:Motion.Popup}">
                 <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="4" Margin="8">
                     <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3"/></Border.Effect>
@@ -532,6 +562,7 @@
         <ControlTemplate.Triggers>
             <Trigger Property="IsHighlighted" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource HighlightEdgeBrush}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
@@ -561,7 +592,7 @@
     <!-- ============ Dialog controls ============ -->
     <Style x:Key="AeroPushButton" TargetType="Button">
         <!-- The face is always light glass, so the text stays dark in every theme -->
-        <Setter Property="Foreground" Value="#FF1A2B40"/>
+        <Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingPill}"/>
         <Setter Property="MinWidth" Value="88"/>
         <Setter Property="Height" Value="30"/>
@@ -571,16 +602,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="root">
-                        <Border x:Name="face" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#FAFFFFFF" Offset="0"/>
-                                    <GradientStop Color="#C8FFFFFF" Offset="0.49"/>
-                                    <GradientStop Color="#B8DDEBF7" Offset="0.5"/>
-                                    <GradientStop Color="#E0F0F8FF" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                        </Border>
+                        <Border x:Name="face" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource TabBorderBrush}" Background="{DynamicResource ButtonFaceBrush}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -605,13 +627,13 @@
     </Style>
 
     <Style x:Key="AeroPrimaryButton" TargetType="Button" BasedOn="{StaticResource AeroPushButton}">
-        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnOrbBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="root">
                         <Border CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource OrbBorderBrush}" Background="{DynamicResource OrbBrush}"/>
-                        <Border CornerRadius="14,14,0,0" Margin="1,1,1,0" Height="14" VerticalAlignment="Top" Background="{StaticResource GlossBrush}" Opacity="0.8"/>
+                        <Border CornerRadius="14,14,0,0" Margin="1,1,1,0" Height="14" VerticalAlignment="Top" Background="{DynamicResource GlossBrush}" Opacity="0.8"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <ContentPresenter.Effect><DropShadowEffect BlurRadius="2" ShadowDepth="1" Opacity="0.5" Color="#001A40"/></ContentPresenter.Effect>
                         </ContentPresenter>
@@ -679,8 +701,8 @@
                         <Grid Width="18" Height="18" VerticalAlignment="Center">
                             <Border x:Name="box" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource OmniboxBorderBrush}" Background="{DynamicResource OmniboxBrush}"/>
                             <Border x:Name="fill" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource OrbBorderBrush}" Background="{DynamicResource OrbBrush}" Visibility="Collapsed"/>
-                            <Border x:Name="gloss" CornerRadius="4,4,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{StaticResource GlossBrush}" Visibility="Collapsed"/>
-                            <Path x:Name="mark" Data="M 4,12 L 9.5,17 L 20,6" Stroke="White" StrokeThickness="2.6" Stretch="Uniform" Margin="4"
+                            <Border x:Name="gloss" CornerRadius="4,4,0,0" Margin="1,1,1,0" Height="8" VerticalAlignment="Top" Background="{DynamicResource GlossBrush}" Visibility="Collapsed"/>
+                            <Path x:Name="mark" Data="M 4,12 L 9.5,17 L 20,6" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="2.6" Stretch="Uniform" Margin="4"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
                         </Grid>
                         <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>

@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              WindowChrome.IsHitTestVisibleInChrome="True">
     <!-- One glossy capsule hanging from the window's top edge: min / max / red close -->
-    <Border CornerRadius="0,0,6,6" BorderThickness="1,0,1,1" BorderBrush="#80203A5A" VerticalAlignment="Top">
+    <Border CornerRadius="0,0,6,6" BorderThickness="1,0,1,1" BorderBrush="{DynamicResource CaptionEdgeBrush}" VerticalAlignment="Top">
         <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource CaptionButton}" Background="{DynamicResource CaptionBrush}" Tag="0,0,0,5"
                     Click="Minimize_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize" Width="28">
@@ -13,7 +13,7 @@
                     Click="Maximize_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize" Width="28">
                 <Path x:Name="MaxGlyph" Data="{StaticResource CapMax}" Style="{StaticResource CaptionGlyph}"/>
             </Button>
-            <Button Style="{StaticResource CaptionButton}" Background="{StaticResource CaptionCloseBrush}" Tag="0,0,5,0"
+            <Button Style="{StaticResource CaptionButton}" Background="{DynamicResource CaptionCloseBrush}" Tag="0,0,5,0"
                     Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close window" Width="46">
                 <Path Data="{StaticResource CapClose}" Style="{StaticResource CaptionGlyph}" StrokeThickness="1.9"/>
             </Button>

@@ -59,15 +59,15 @@
                                     <Ellipse x:Name="rim" StrokeThickness="1.1" Opacity="0" IsHitTestVisible="False">
                                         <Ellipse.Stroke><SolidColorBrush Color="{DynamicResource GlowColor}"/></Ellipse.Stroke>
                                     </Ellipse>
-                                    <Viewbox Margin="-1"><Canvas Width="24" Height="24"><Path Data="{StaticResource LogoWave}" Stroke="White" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.95"/></Canvas></Viewbox>
-                                    <Ellipse Margin="3,1.5,3,11" Fill="{StaticResource GlossBrush}"/>
+                                    <Viewbox Margin="-1"><Canvas Width="24" Height="24"><Path Data="{StaticResource LogoWave}" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.95"/></Canvas></Viewbox>
+                                    <Ellipse Margin="3,1.5,3,11" Fill="{DynamicResource GlossBrush}"/>
                                 </Grid>
                             </Viewbox>
                             <Border x:Name="badge" MinWidth="15" Height="15" CornerRadius="7.5" Padding="3,0" Margin="0,0,-5,-3"
-                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="White"
-                                    Background="{StaticResource CaptionCloseBrush}">
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="{DynamicResource OnOrbBrush}"
+                                    Background="{DynamicResource CaptionCloseBrush}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontSize="9.5"
-                                                  TextElement.FontWeight="Bold" TextElement.Foreground="White"/>
+                                                  TextElement.FontWeight="Bold" TextElement.Foreground="{DynamicResource OnOrbBrush}"/>
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -78,18 +78,18 @@
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
-                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
-                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
+                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
+                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static c:Motion.HoverIn}"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
                                     <BeginStoryboard>
                                         <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                                            <DoubleAnimation Storyboard.TargetName="innerGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
+                                            <DoubleAnimation Storyboard.TargetName="rim" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
+                                            <DoubleAnimation Storyboard.TargetName="shine" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static c:Motion.HoverOut}"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -249,14 +249,14 @@
                                     <!-- Halcyon's own pages: a little glossy orb with the page's glyph (follows the theme) -->
                                     <Grid x:Name="PageOrb" Visibility="{Binding InternalPage, Converter={StaticResource Vis}}">
                                         <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="0.6"/>
-                                        <Path x:Name="PageGlyph" Stroke="White" StrokeThickness="1.3" Stretch="Uniform" Margin="3.6"
+                                        <Path x:Name="PageGlyph" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="1.3" Stretch="Uniform" Margin="3.6"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                         <Viewbox x:Name="PageWave" Visibility="Collapsed" Margin="-0.7">
                                             <Canvas Width="24" Height="24">
-                                                <Path Data="{StaticResource LogoWave}" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                <Path Data="{StaticResource LogoWave}" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                                             </Canvas>
                                         </Viewbox>
-                                        <Ellipse Margin="2.5,1,2.5,8.5" Fill="{StaticResource GlossBrush}" Opacity="0.85"/>
+                                        <Ellipse Margin="2.5,1,2.5,8.5" Fill="{DynamicResource GlossBrush}" Opacity="0.85"/>
                                     </Grid>
                                     <Ellipse x:Name="Spinner" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.2"
                                              StrokeDashArray="3.4 2.2" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5"
@@ -275,7 +275,14 @@
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsLoading}" Value="True">
                                     <Setter TargetName="Spinner" Property="Visibility" Value="Visible"/>
-                                    <DataTrigger.EnterActions>
+                                </DataTrigger>
+                                <!-- With animations off in Windows, the ring just shows -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsLoading}" Value="True"/>
+                                        <Condition Binding="{Binding Path=(c:Motion.On)}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <MultiDataTrigger.EnterActions>
                                         <BeginStoryboard x:Name="Spin">
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="Spinner"
@@ -283,11 +290,11 @@
                                                                  From="0" To="360" Duration="0:0:0.9" RepeatBehavior="Forever"/>
                                             </Storyboard>
                                         </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                    <DataTrigger.ExitActions>
+                                    </MultiDataTrigger.EnterActions>
+                                    <MultiDataTrigger.ExitActions>
                                         <StopStoryboard BeginStoryboardName="Spin"/>
-                                    </DataTrigger.ExitActions>
-                                </DataTrigger>
+                                    </MultiDataTrigger.ExitActions>
+                                </MultiDataTrigger>
                                 <DataTrigger Binding="{Binding IsSuspended}" Value="True">
                                     <Setter Property="Opacity" Value="0.6"/>
                                 </DataTrigger>
@@ -310,7 +317,7 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding InternalPage}" Value="bookmarks">
                                     <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconStar}"/>
-                                    <Setter TargetName="PageGlyph" Property="Fill" Value="White"/>
+                                    <Setter TargetName="PageGlyph" Property="Fill" Value="{DynamicResource OnOrbBrush}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding InternalPage}" Value="downloads">
                                     <Setter TargetName="PageGlyph" Property="Data" Value="{StaticResource IconDownload}"/>
@@ -411,7 +418,7 @@
                     <Border x:Name="OmniboxFrame" Grid.Column="4" Height="30" CornerRadius="15" BorderThickness="1" WindowChrome.IsHitTestVisibleInChrome="True"
                             Background="{DynamicResource OmniboxBrush}" BorderBrush="{DynamicResource OmniboxBorderBrush}">
                         <Grid>
-                            <Border CornerRadius="14,14,0,0" Height="12" VerticalAlignment="Top" Background="{StaticResource SoftGlossBrush}" Opacity="0.5" IsHitTestVisible="False"/>
+                            <Border CornerRadius="14,14,0,0" Height="12" VerticalAlignment="Top" Background="{DynamicResource SoftGlossBrush}" Opacity="0.5" IsHitTestVisible="False"/>
                             <Grid Margin="10,0,4,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -477,6 +484,7 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SelectedTab.HasPendingLogin}" Value="True">
                                                         <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource HighlightEdgeBrush}"/>
                                                         <Setter Property="ToolTip" Value="Save the password you just used"/>
                                                         <Setter Property="AutomationProperties.Name" Value="Save the password you just used"/>
                                                     </DataTrigger>
@@ -496,6 +504,7 @@
                                                     <DataTrigger Binding="{Binding SelectedTab.IsInReader}" Value="True">
                                                         <Setter Property="AutomationProperties.Name" Value="Leave reader view"/>
                                                         <Setter Property="Background" Value="{DynamicResource HighlightBrush}"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource HighlightEdgeBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -561,7 +570,7 @@
                             <Grid>
                                 <Path Data="{StaticResource IconMenu}" Style="{StaticResource IconPath}"/>
                                 <Ellipse x:Name="UpdateDot" Width="9" Height="9" Margin="0,-3,-4,0" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                         Fill="{DynamicResource AccentBrush}" Stroke="White" StrokeThickness="1.2" Visibility="Collapsed"/>
+                                         Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="1.2" Visibility="Collapsed"/>
                             </Grid>
                             <Button.ContextMenu>
                                 <ContextMenu x:Name="MainMenu" Placement="Bottom">
@@ -678,8 +687,8 @@
                                               Visibility="{Binding IsFolder, Converter={StaticResource Vis}}"/>
                                         <Grid Width="16" Height="16" Margin="0,0,5,0" Visibility="{Binding IsFolder, Converter={StaticResource NotVis}}">
                                             <Ellipse Fill="{DynamicResource OrbBrush}"/>
-                                            <Ellipse Margin="2,1,2,8" Fill="{StaticResource GlossBrush}"/>
-                                            <TextBlock Text="{Binding Url, Converter={StaticResource Initial}}" Foreground="White" FontSize="9" FontWeight="Bold"
+                                            <Ellipse Margin="2,1,2,8" Fill="{DynamicResource GlossBrush}"/>
+                                            <TextBlock Text="{Binding Url, Converter={StaticResource Initial}}" Foreground="{DynamicResource OnOrbBrush}" FontSize="9" FontWeight="Bold"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Grid>
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -717,7 +726,7 @@
                             BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8,4">
                         <Grid>
                             <Border CornerRadius="11,11,0,0" Height="16" VerticalAlignment="Top" Margin="-7,-5,-7,0"
-                                    Background="{StaticResource SoftGlossBrush}" Opacity="0.6" IsHitTestVisible="False"/>
+                                    Background="{DynamicResource SoftGlossBrush}" Opacity="0.6" IsHitTestVisible="False"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -827,7 +836,7 @@
             </Popup>
 
             <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsButton}" Placement="Bottom"
-                   HorizontalOffset="-300" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="DownloadsPopup_Opened">
+                   HorizontalOffset="-300" AllowsTransparency="True" StaysOpen="False" PopupAnimation="{x:Static c:Motion.Popup}" Opened="DownloadsPopup_Opened">
                 <c:FlyoutPanel x:Name="DownloadsPanel" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="DownloadsPanel_KeyDown" AutomationProperties.Name="Downloads"
                         KeyboardNavigation.TabNavigation="Cycle" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="10" Margin="8,2,8,12" Width="340">
@@ -857,7 +866,7 @@
                                                                Foreground="{DynamicResource TextBrush}" ToolTip="{Binding FilePath}"/>
                                                     <ProgressBar AutomationProperties.Name="{Binding FileName}" Height="6" Margin="0,4" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
                                                                  IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
-                                                                 Foreground="{DynamicResource AccentBrush}" Background="#30FFFFFF" BorderThickness="0"
+                                                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource CardBrush}" BorderThickness="0"
                                                                  Visibility="{Binding IsActive, Converter={StaticResource Vis}}"/>
                                                     <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
@@ -891,7 +900,7 @@
 
             <!-- ===== Site info: the padlock's flyout (DataContext = a SiteInfo, set when it opens) ===== -->
             <Popup x:Name="SiteInfoPopup" PlacementTarget="{Binding ElementName=OmniboxFrame}" Placement="Bottom" HorizontalOffset="-8"
-                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="SiteInfoPopup_Opened">
+                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="{x:Static c:Motion.Popup}" Opened="SiteInfoPopup_Opened">
                 <c:FlyoutPanel x:Name="SiteInfoPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="350"
                         KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="SiteInfoPanel_KeyDown" AutomationProperties.Name="{Binding Label}">
@@ -905,7 +914,7 @@
                             </Grid.ColumnDefinitions>
                             <Grid Width="36" Height="36" VerticalAlignment="Center">
                                 <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="1"/>
-                                <Path x:Name="SiteInfoGlyph" Stroke="White" StrokeThickness="2" Stretch="Uniform" Width="15" Height="15"
+                                <Path x:Name="SiteInfoGlyph" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="2" Stretch="Uniform" Width="15" Height="15"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
                                     <Path.Style>
                                         <Style TargetType="Path">
@@ -916,7 +925,7 @@
                                         </Style>
                                     </Path.Style>
                                 </Path>
-                                <Ellipse Margin="6,2,6,18" Fill="{StaticResource GlossBrush}" Opacity="0.9"/>
+                                <Ellipse Margin="6,2,6,18" Fill="{DynamicResource GlossBrush}" Opacity="0.9"/>
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Host}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -924,7 +933,7 @@
                                 <TextBlock Text="{Binding Headline}" FontWeight="SemiBold" Margin="0,1,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#FFC4452B"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsSecure}" Value="True">
                                                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
@@ -1005,7 +1014,7 @@
 
             <!-- ===== Passwords: the key button's flyout (save a login, or fill one; filled in by MainWindow.Vault.cs) ===== -->
             <Popup x:Name="VaultPopup" PlacementTarget="{Binding ElementName=KeyButton}" Placement="Bottom"
-                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade" Opened="VaultPopup_Opened">
+                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="{x:Static c:Motion.Popup}" Opened="VaultPopup_Opened">
                 <c:FlyoutPanel x:Name="VaultPanel" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,12" Margin="8,2,8,12" Width="330"
                         KeyboardNavigation.TabNavigation="Cycle" Focusable="True" FocusVisualStyle="{x:Null}" KeyDown="VaultPanel_KeyDown" AutomationProperties.Name="Passwords">
@@ -1018,9 +1027,9 @@
                             </Grid.ColumnDefinitions>
                             <Grid Width="36" Height="36" VerticalAlignment="Center">
                                 <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="1"/>
-                                <Path Data="{StaticResource IconKey}" Stroke="White" StrokeThickness="2" Stretch="Uniform" Width="16" Height="16"
+                                <Path Data="{StaticResource IconKey}" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="2" Stretch="Uniform" Width="16" Height="16"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                <Ellipse Margin="6,2,6,18" Fill="{StaticResource GlossBrush}" Opacity="0.9"/>
+                                <Ellipse Margin="6,2,6,18" Fill="{DynamicResource GlossBrush}" Opacity="0.9"/>
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="VaultHeading" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
@@ -1099,7 +1108,7 @@
                         Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1">
                     <Grid>
                         <Border CornerRadius="8,8,0,0" Height="9" VerticalAlignment="Top" Margin="-9,-2,-9,0"
-                                Background="{StaticResource SoftGlossBrush}" Opacity="0.5"/>
+                                Background="{DynamicResource SoftGlossBrush}" Opacity="0.5"/>
                         <TextBlock x:Name="StatusLabel" FontSize="12" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
                     </Grid>
                 </Border>

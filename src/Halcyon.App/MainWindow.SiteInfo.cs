@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using Halcyon.App.Browser;
+using Halcyon.App.Controls;
 using Halcyon.App.Services;
 
 namespace Halcyon.App;
@@ -100,13 +101,13 @@ public partial class MainWindow
         StatusPopup.VerticalOffset = y;
 
         if (!StatusPopup.IsOpen) StatusPopup.IsOpen = true;
-        StatusPill.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
+        StatusPill.BeginAnimation(OpacityProperty, new DoubleAnimation(1, Motion.Time(120)));
     }
 
     private void HideStatus()
     {
         if (!StatusPopup.IsOpen) return;
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
+        var fade = new DoubleAnimation(0, Motion.Time(200));
         fade.Completed += (_, _) =>
         {
             // Only close if nothing new appeared while fading.

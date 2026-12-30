@@ -17,9 +17,9 @@ namespace Halcyon.App.Controls;
 internal sealed class TabDragReorder
 {
     /// <summary>How long the other items take to glide to their new places while you drag.</summary>
-    private static readonly Duration MakeRoom = TimeSpan.FromMilliseconds(220);
+    private static Duration MakeRoom => Motion.Time(220);
     /// <summary>How long the dropped item takes to settle into its slot.</summary>
-    private static readonly Duration Settle = TimeSpan.FromMilliseconds(260);
+    private static Duration Settle => Motion.Time(260);
     /// <summary>Fast at first, then a long soft finish (ease-out quint): smooth without overshooting.</summary>
     private static readonly IEasingFunction Smooth = new PowerEase { Power = 5, EasingMode = EasingMode.EaseOut };
 

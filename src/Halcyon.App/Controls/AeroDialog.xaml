@@ -11,7 +11,7 @@
         <Grid>
             <!-- top gloss -->
             <Border CornerRadius="11,11,0,0" Height="56" VerticalAlignment="Top" Margin="1,1,1,0"
-                    Background="{StaticResource SoftGlossBrush}" Opacity="0.7" IsHitTestVisible="False"/>
+                    Background="{DynamicResource SoftGlossBrush}" Opacity="0.7" IsHitTestVisible="False"/>
             <StackPanel Margin="22,18,22,18">
                 <!-- Header (also the drag handle) -->
                 <Grid x:Name="Header" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown" Margin="0,0,0,12">
@@ -21,9 +21,9 @@
                     </Grid.ColumnDefinitions>
                     <Grid Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
                         <Ellipse Fill="{DynamicResource OrbBrush}" Stroke="{DynamicResource OrbBorderBrush}" StrokeThickness="0.8"/>
-                        <Path x:Name="IconPath" Stroke="White" StrokeThickness="2" Stretch="Uniform" Width="17" Height="17"
+                        <Path x:Name="IconPath" Stroke="{DynamicResource OnOrbBrush}" StrokeThickness="2" Stretch="Uniform" Width="17" Height="17"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                        <Ellipse Margin="4,2,4,16" Fill="{StaticResource GlossBrush}"/>
+                        <Ellipse Margin="4,2,4,16" Fill="{DynamicResource GlossBrush}"/>
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="HeadingText" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
@@ -46,7 +46,7 @@
                     <PasswordBox x:Name="ConfirmBox" Style="{StaticResource AeroPasswordBox}" Visibility="Collapsed" AutomationProperties.LabeledBy="{Binding ElementName=ConfirmLabel}"/>
                 </StackPanel>
 
-                <TextBlock x:Name="ErrorText" Foreground="#FFC4452B" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,10,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerTextBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="4,10,0,0" Visibility="Collapsed"/>
 
                 <CheckBox x:Name="Check" Style="{StaticResource AeroCheckBox}" Margin="0,14,0,0" Visibility="Collapsed"/>
 
